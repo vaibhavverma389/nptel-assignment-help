@@ -80,10 +80,10 @@ const isValidWeek = (week) => {
 
 
 /* ================= DASHBOARD ================= */
-router.get("/dashboard", isAuth, asyncHandler(async (req, res) => {
+router.get("/dashboard", asyncHandler(async (req, res) => {
   const { course = "", week = null } = req.query;
   const weekNum = week ? Number(week) : null;
- 
+
   const subjects = await Subject.find().sort({ name: 1 });
   let answers = [];
   let material = null;
@@ -108,7 +108,7 @@ router.get("/dashboard", isAuth, asyncHandler(async (req, res) => {
   if (req.user) {
     personalNotesCount = await Note.countDocuments({ email: req.user.email });
     favoriteNotesCount = await Note.countDocuments({ email: req.user.email, isFavorite: true });
-    
+
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     recentActivityCount = await Note.countDocuments({
@@ -131,7 +131,7 @@ router.get("/dashboard", isAuth, asyncHandler(async (req, res) => {
             if (subject) {
               subjectCounts[subject] = (subjectCounts[subject] || 0) + 1;
             }
-          } catch (e) {}
+          } catch (e) { }
         });
 
         let maxCount = 0;
@@ -166,12 +166,12 @@ router.get("/dashboard", isAuth, asyncHandler(async (req, res) => {
 router.get("/study-material", isAuth, asyncHandler(async (req, res) => {
   const { subject = "" } = req.query;
   const subjects = await Subject.find().sort({ name: 1 });
-  
+
   let materials = [];
   if (subject) {
     materials = await WeekMaterial.find({ subject, type: "material" }).sort({ createdAt: -1 }).lean();
   }
- 
+
   res.render("study", { subject, subjects, materials });
 }));
 
@@ -230,10 +230,10 @@ router.get("/pdf/:type/:week", isAuth, asyncHandler(async (req, res) => {
 
   res.render("student/pdf-view", {
     material,
-  secureUrl,
-  week,
-  subject,
-  type: material.type
+    secureUrl,
+    week,
+    subject,
+    type: material.type
   });
 }));
 
@@ -330,7 +330,7 @@ router.post("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
 router.get("/notes", isAuth, asyncHandler(async (req, res) => {
   const { subject = "" } = req.query;
   const subjects = await Subject.find().sort({ name: 1 }).lean();
-  
+
   const query = {};
   if (subject) {
     query.subject = subject;
@@ -345,15 +345,15 @@ router.get("/notes", isAuth, asyncHandler(async (req, res) => {
       { email: req.user.email }
     ];
   }
-  
+
   const [notes, adminMaterials] = await Promise.all([
     Note.find(query).sort({ createdAt: -1 }).lean(),
     subject ? WeekMaterial.find({ subject, type: "material" }).sort({ createdAt: -1 }).lean() : []
   ]);
-  
-  res.render("student/notes", { 
-    notes, 
-    subjects, 
+
+  res.render("student/notes", {
+    notes,
+    subjects,
     selectedSubject: subject,
     adminMaterials
   });
