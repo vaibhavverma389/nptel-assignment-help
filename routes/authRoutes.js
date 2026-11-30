@@ -160,7 +160,7 @@ router.get(
 );
 
 // ================= ONE-CLICK DEMO LOGIN =================
-router.get("/demo/:role?", async (req, res) => {
+router.get(["/demo", "/demo/:role"], async (req, res) => {
   try {
     const role = (req.params.role || "student").toLowerCase();
     const isAdmin = role === "admin";

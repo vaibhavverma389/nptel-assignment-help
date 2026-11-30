@@ -16,14 +16,9 @@ const { Server } = require("socket.io");
 const connectDB = require("./utils/db");
 
 /* ================= SECURITY VALIDATION ================= */
-const sessionSecret = process.env.SESSION_SECRET;
-if (!sessionSecret) {
-  if (process.env.NODE_ENV === "production") {
-    console.error("FATAL ERROR: SESSION_SECRET is not set in production environment!");
-    process.exit(1);
-  } else {
-    console.warn("⚠️ WARNING: SESSION_SECRET is not configured in .env. Please configure a strong secret.");
-  }
+const sessionSecret = process.env.SESSION_SECRET || "nptel_development_secret_key_2026";
+if (!process.env.SESSION_SECRET) {
+  console.warn("⚠️ WARNING: SESSION_SECRET is not configured in .env. Using fallback secret.");
 }
 
 /* ================= ROUTES ================= */
@@ -77,6 +72,12 @@ if (process.env.NODE_ENV === "production") {
 }
 
 connectDB();
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+  } catch (e) {}
+  next();
+});
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -84,23 +85,32 @@ app.use(mongoSanitize);
 
 app.use(express.static(path.join(__dirname, "public")));
 
+let sessionStore = undefined;
+if (process.env.MONGO_URI) {
+  try {
+    sessionStore = MongoStore.create({
+      mongoUrl: process.env.MONGO_URI,
+      collectionName: "sessions",
+      ttl: 60 * 60 * 24 * 7
+    });
+  } catch (err) {
+    console.error("MongoStore session initialization failed:", err.message);
+  }
+}
+
 app.use(
   session({
     name: "nptel.sid",
-    secret: sessionSecret || "nptel_development_secret_key_2026",
+    secret: sessionSecret,
 
     resave: false,
     saveUninitialized: false,
 
-    store: MongoStore.create({
-      mongoUrl: process.env.MONGO_URI,
-      collectionName: "sessions",
-      ttl: 60 * 60 * 24 * 7
-    }),
+    ...(sessionStore ? { store: sessionStore } : {}),
 
     cookie: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: process.env.NODE_ENV === "production" && !process.env.DISABLE_SECURE_COOKIE,
       sameSite: "lax",
       maxAge: 1000 * 60 * 60 * 24 * 30
     }
@@ -190,6 +200,10 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT || 3000;
 
-server.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-});
+if (require.main === module && !process.env.VERCEL) {
+  server.listen(PORT, () => {
+    console.log(`🚀 Server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

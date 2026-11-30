@@ -1,26 +1,34 @@
 const mongoose = require("mongoose");
 
-const connectDB = async () => {
-  try {
-    if (!process.env.MONGO_URI) {
-      console.error("FATAL CONFIG ERROR: MONGO_URI environment variable is missing.");
-      process.exit(1);
-    }
+let isConnected = false;
 
-    await mongoose.connect(process.env.MONGO_URI);
+const connectDB = async () => {
+  if (isConnected || mongoose.connection.readyState === 1) {
+    return;
+  }
+
+  if (!process.env.MONGO_URI) {
+    console.warn("⚠️ MONGO_URI is not set in environment variables. Database operations will be skipped.");
+    return;
+  }
+
+  try {
+    const db = await mongoose.connect(process.env.MONGO_URI, {
+      serverSelectionTimeoutMS: 5000,
+    });
+    isConnected = db.connections[0].readyState === 1;
     console.log("MongoDB Connected");
 
-    // Drop the old index if it exists to allow the new partial index to be created
+    // Optional safe index cleanup
     try {
       if (mongoose.connection && mongoose.connection.db) {
         await mongoose.connection.db.collection("weekmaterials").dropIndex("subject_1_week_1_type_1");
-        // console.log("Dropped old unique index subject_1_week_1_type_1");
       }
     } catch (e) {
-      // Index might not exist, which is fine
+      // Index might not exist, perfectly fine
     }
 
-    // Migrate existing notes to have approved status if status is not set
+    // Optional safe migration
     try {
       const Note = require("../models/Note");
       const result = await Note.updateMany(
@@ -31,11 +39,11 @@ const connectDB = async () => {
         console.log(`Migrated ${result.modifiedCount} existing notes to approved status.`);
       }
     } catch (migrateErr) {
-      console.error("Notes migration error:", migrateErr);
+      // Safe to ignore in read-only / quick lambda
     }
   } catch (err) {
     console.error("Database connection failure:", err.message || err);
-    process.exit(1);
+    // Never call process.exit(1) in cloud / serverless runtimes!
   }
 };
 
