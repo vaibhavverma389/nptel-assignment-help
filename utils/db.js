@@ -1,5 +1,8 @@
 const mongoose = require("mongoose");
 
+// Disable buffering to prevent hanging requests in serverless cold starts
+mongoose.set("bufferCommands", false);
+
 let isConnected = false;
 
 const connectDB = async () => {
@@ -14,36 +17,31 @@ const connectDB = async () => {
 
   try {
     const db = await mongoose.connect(process.env.MONGO_URI, {
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 4000,
+      connectTimeoutMS: 4000,
+      socketTimeoutMS: 10000,
     });
     isConnected = db.connections[0].readyState === 1;
     console.log("MongoDB Connected");
 
-    // Optional safe index cleanup
-    try {
-      if (mongoose.connection && mongoose.connection.db) {
-        await mongoose.connection.db.collection("weekmaterials").dropIndex("subject_1_week_1_type_1");
-      }
-    } catch (e) {
-      // Index might not exist, perfectly fine
-    }
+    // Only run schema migrations in non-serverless environments to avoid function timeouts
+    if (!process.env.VERCEL && isConnected) {
+      try {
+        if (mongoose.connection && mongoose.connection.db) {
+          await mongoose.connection.db.collection("weekmaterials").dropIndex("subject_1_week_1_type_1").catch(() => {});
+        }
+      } catch (e) {}
 
-    // Optional safe migration
-    try {
-      const Note = require("../models/Note");
-      const result = await Note.updateMany(
-        { status: { $exists: false } },
-        { $set: { status: "approved" } }
-      );
-      if (result.modifiedCount > 0) {
-        console.log(`Migrated ${result.modifiedCount} existing notes to approved status.`);
-      }
-    } catch (migrateErr) {
-      // Safe to ignore in read-only / quick lambda
+      try {
+        const Note = require("../models/Note");
+        await Note.updateMany(
+          { status: { $exists: false } },
+          { $set: { status: "approved" } }
+        ).catch(() => {});
+      } catch (e) {}
     }
   } catch (err) {
     console.error("Database connection failure:", err.message || err);
-    // Never call process.exit(1) in cloud / serverless runtimes!
   }
 };
 

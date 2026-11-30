@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const path = require("path");
 const multer = require("multer");
+const mongoose = require("mongoose");
 const imagekit = require("../utils/imagekit");
 
 const Answer = require("../models/Answer");
@@ -82,21 +83,28 @@ const isValidWeek = (week) => {
 /* ================= DASHBOARD ================= */
 router.get("/dashboard", asyncHandler(async (req, res) => {
   const { course = "", week = null, demo } = req.query;
-  const isDemo = demo === "true";
+  const isDbReady = mongoose.connection.readyState === 1;
+  const isDemo = demo === "true" || !isDbReady;
   const weekNum = week ? Number(week) : null;
 
-  let subjects = await Subject.find().sort({ name: 1 }).lean();
+  let subjects = [];
   let answers = [];
   let material = null;
 
-  if (course && weekNum) {
-    answers = await Answer.find({ course, week: weekNum }).sort({ question: 1 }).lean();
-
-    material = await WeekMaterial.findOne({
-      subject: course,
-      week: weekNum,
-      type: "material"
-    }).lean();
+  if (isDbReady) {
+    try {
+      subjects = await Subject.find().sort({ name: 1 }).lean();
+      if (course && weekNum) {
+        answers = await Answer.find({ course, week: weekNum }).sort({ question: 1 }).lean();
+        material = await WeekMaterial.findOne({
+          subject: course,
+          week: weekNum,
+          type: "material"
+        }).lean();
+      }
+    } catch (dbErr) {
+      console.warn("Dashboard DB query fallback:", dbErr.message);
+    }
   }
 
   // Study Insights & Stats
@@ -106,18 +114,18 @@ router.get("/dashboard", asyncHandler(async (req, res) => {
   let mostViewedSubject = "None yet";
   let streak = req.user ? (req.user.streak || 0) : 0;
 
-  if (req.user) {
-    personalNotesCount = await Note.countDocuments({ email: req.user.email });
-    favoriteNotesCount = await Note.countDocuments({ email: req.user.email, isFavorite: true });
-
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    recentActivityCount = await Note.countDocuments({
-      email: req.user.email,
-      lastAccessed: { $gte: sevenDaysAgo }
-    });
-
+  if (req.user && isDbReady) {
     try {
+      personalNotesCount = await Note.countDocuments({ email: req.user.email });
+      favoriteNotesCount = await Note.countDocuments({ email: req.user.email, isFavorite: true });
+
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      recentActivityCount = await Note.countDocuments({
+        email: req.user.email,
+        lastAccessed: { $gte: sevenDaysAgo }
+      });
+
       const logs = await VisitorLog.find({
         email: req.user.email,
         path: { $regex: /subject=/i }
@@ -416,27 +424,89 @@ router.post("/submit-bulk", asyncHandler(async (req, res) => {
 // List notes (All Students + Subject Filter + Admin Materials)
 router.get("/notes", asyncHandler(async (req, res) => {
   const { subject = "" } = req.query;
-  const subjects = await Subject.find().sort({ name: 1 }).lean();
+  const isDbReady = mongoose.connection.readyState === 1;
 
-  const query = {};
-  if (subject) {
-    query.subject = subject;
+  let subjects = [];
+  let notes = [];
+  let adminMaterials = [];
+
+  if (isDbReady) {
+    try {
+      subjects = await Subject.find().sort({ name: 1 }).lean();
+
+      const query = {};
+      if (subject) {
+        query.subject = subject;
+      }
+
+      if (!req.user) {
+        query.status = "approved";
+      } else if (req.user.role !== "admin") {
+        query.$or = [
+          { status: "approved" },
+          { email: req.user.email }
+        ];
+      }
+
+      [notes, adminMaterials] = await Promise.all([
+        Note.find(query).sort({ createdAt: -1 }).lean(),
+        subject ? WeekMaterial.find({ subject, type: "material" }).sort({ createdAt: -1 }).lean() : []
+      ]);
+    } catch (dbErr) {
+      console.warn("Notes DB query fallback:", dbErr.message);
+    }
   }
 
-  // Only show approved notes to regular users. Logged-in students can also see their own pending/rejected notes. Admin sees all notes.
-  if (!req.user) {
-    query.status = "approved";
-  } else if (req.user.role !== "admin") {
-    query.$or = [
-      { status: "approved" },
-      { email: req.user.email }
+  // Graceful fallback sample notes for cold-start / preview
+  if (subjects.length === 0) {
+    subjects = [
+      { name: "Deep Learning (IIT Madras)" },
+      { name: "Cloud Computing (IIT Kharagpur)" },
+      { name: "Data Science for Engineers" },
+      { name: "Programming in Java (IIT Kharagpur)" },
+      { name: "Joy of Computing using Python" }
     ];
   }
-
-  const [notes, adminMaterials] = await Promise.all([
-    Note.find(query).sort({ createdAt: -1 }).lean(),
-    subject ? WeekMaterial.find({ subject, type: "material" }).sort({ createdAt: -1 }).lean() : []
-  ]);
+  if (notes.length === 0) {
+    notes = [
+      {
+        _id: "660000000000000000000001",
+        title: "Deep Neural Networks: Backpropagation & Optimization Math",
+        description: "Comprehensive handwritten summary covering Gradient Descent variants (SGD, Adam, RMSProp) and activation functions with derivations.",
+        subject: "Deep Learning (IIT Madras)",
+        user: "Aarav Sharma",
+        email: "student@sample.edu",
+        fileName: "DNN_Backprop_Optimization_Guide.pdf",
+        fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        status: "approved",
+        createdAt: new Date()
+      },
+      {
+        _id: "660000000000000000000002",
+        title: "Cloud Virtualization, Hypervisors & Container Orchestration",
+        description: "Detailed notes on Type-1 vs Type-2 hypervisors, Docker container architecture, Kubernetes Pods, and AWS EC2 virtualization primitives.",
+        subject: "Cloud Computing (IIT Kharagpur)",
+        user: "Priya Nair",
+        email: "priya@sample.edu",
+        fileName: "Cloud_Virtualization_K8s_Notes.pdf",
+        fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        status: "approved",
+        createdAt: new Date()
+      },
+      {
+        _id: "660000000000000000000003",
+        title: "Probability Distributions, Hypothesis Testing & ANOVA Formula Sheet",
+        description: "Quick revision formula sheet for Normal, Binomial, Poisson distributions, p-value calculations, and Chi-Square test statistics.",
+        subject: "Data Science for Engineers",
+        user: "Rohan Verma",
+        email: "rohan@sample.edu",
+        fileName: "DataScience_Probability_ANOVA_Sheet.pdf",
+        fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        status: "approved",
+        createdAt: new Date()
+      }
+    ];
+  }
 
   res.render("student/notes", {
     notes,

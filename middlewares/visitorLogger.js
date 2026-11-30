@@ -1,6 +1,7 @@
 const VisitorLog = require("../models/VisitorLog");
 const axios = require("axios");
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 
 // ================= CONFIG =================
 
@@ -280,6 +281,9 @@ module.exports = (req, res, next) => {
 
   res.on("finish", async () => {
     try {
+      // Do not attempt database operations in serverless if MongoDB is not connected
+      if (mongoose.connection.readyState !== 1) return;
+
       const user = req.user || {};
       const responseTime = Date.now() - startTime;
 

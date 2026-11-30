@@ -20,11 +20,11 @@
 <header class="header">
   <div class="container header-flex">
 
-    <a href="/" class="brand-logo">
-      <div class="logo-icon-wrap">
-        <i class="fa-solid fa-graduation-cap"></i>
+    <a href="/" class="brand-logo" style="text-decoration: none;">
+      <div class="logo-icon-wrap" style="background: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 16px rgba(139, 92, 246, 0.4); border: 1px solid rgba(255, 255, 255, 0.2);">
+        <i class="fa-solid fa-graduation-cap" style="color: #ffffff; font-size: 1.15rem;"></i>
       </div>
-      <h2>Student Notes <span>Portal</span></h2>
+      <h2 style="font-size: 1.35rem; font-weight: 800; letter-spacing: -0.03em; margin: 0;">NPTEL <span style="background: linear-gradient(135deg, #06b6d4, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Portal</span></h2>
     </a>
 
     <button class="mobile-menu-toggle" id="mobileMenuBtn" aria-label="Toggle navigation">
@@ -35,14 +35,13 @@
 
     <nav class="nav-links" id="navLinks">
       <a href="/"><i class="fa-solid fa-house"></i> Home</a>
-      <a href="/overview"><i class="fa-solid fa-circle-info"></i> Project Overview</a>
-      <a href="/study-material"><i class="fa-solid fa-folder-open"></i> Study Material</a>
+      <a href="/dashboard"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
       <a href="/notes"><i class="fa-solid fa-book"></i> Notes Hub</a>
-      <a href="/upload" class="nav-btn-highlight"><i class="fa-solid fa-cloud-arrow-up"></i> Upload</a>
+      <a href="/overview"><i class="fa-solid fa-circle-info"></i> Project Overview</a>
 
       <% if (user) { %>
-        <a href="/dashboard"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
-        <a href="/favorites"><i class="fa-solid fa-star"></i> Favorites</a>
+        <a href="/favorites"><i class="fa-solid fa-star"></i> Saved</a>
+        <a href="/upload" class="nav-btn-highlight"><i class="fa-solid fa-cloud-arrow-up"></i> Upload</a>
 
         <% if (user.role === "admin") { %>
           <a href="/admin" class="nav-admin-pill"><i class="fa-solid fa-shield-halved"></i> Admin</a>
@@ -62,8 +61,11 @@
         </div>
 
       <% } else { %>
+        <a href="/dashboard?demo=true" class="badge badge-cyan" style="text-decoration: none; padding: 7px 14px; font-size: 0.82rem; font-weight: 700; border-radius: 10px;">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Demo Tour
+        </a>
         <a href="/auth/login" class="nav-login-btn"><i class="fa-solid fa-right-to-bracket"></i> Login</a>
-        <a href="/auth/register" class="btn-submit btn-sm"><i class="fa-solid fa-user-plus"></i> Register</a>
+        <a href="/auth/register" class="btn-submit btn-sm" style="padding: 8px 16px; border-radius: 10px; font-size: 0.85rem;"><i class="fa-solid fa-user-plus"></i> Register</a>
       <% } %>
     </nav>
 
