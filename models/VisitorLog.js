@@ -46,6 +46,12 @@ const visitorLogSchema = new mongoose.Schema(
     protocol: String,
     queryParams: [String],
 
+    // 🎯 Company & Recruiter UTM Attribution
+    utmSource: { type: String, index: true },
+    utmMedium: { type: String },
+    utmCampaign: { type: String, index: true },
+    utmCompany: { type: String, index: true },
+
     // 🔐 Session
     sessionId: { type: String, index: true },
 
