@@ -135,7 +135,10 @@ app.use(contactRoutes);
 app.use(pingRoutes);
 
 app.get("/", (req, res) => {
-  res.redirect("/dashboard");
+  if (req.user) {
+    return res.redirect("/dashboard");
+  }
+  res.render("home");
 });
 
 app.get("/login", (req, res) => {
