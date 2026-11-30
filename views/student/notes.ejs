@@ -39,15 +39,9 @@
 
       <!-- Action Buttons -->
       <div style="display: flex; gap: 10px; align-items: center;">
-        <% if (user) { %>
-          <a href="/upload" class="btn btn-submit" style="padding: 10px 18px; text-decoration: none; white-space: nowrap;">
-            <i class="fa-solid fa-cloud-arrow-up" style="margin-right: 6px;"></i> Upload Note
-          </a>
-        <% } else { %>
-          <a href="/auth/login" class="btn btn-submit" style="padding: 10px 18px; text-decoration: none; white-space: nowrap;">
-            <i class="fa-solid fa-right-to-bracket" style="margin-right: 6px;"></i> Login to Upload
-          </a>
-        <% } %>
+        <a href="/upload" class="btn btn-submit" style="padding: 10px 18px; text-decoration: none; white-space: nowrap;">
+          <i class="fa-solid fa-cloud-arrow-up" style="margin-right: 6px;"></i> Upload Note
+        </a>
       </div>
 
     </div>
