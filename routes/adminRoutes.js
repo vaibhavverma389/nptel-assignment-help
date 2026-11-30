@@ -215,6 +215,55 @@ router.get(
   })
 );
 
+// ================= COMPANY UTM TRACKING =================
+router.get(
+  "/admin/utm",
+  isAdmin,
+  asyncHandler(async (req, res) => {
+    const companyLogs = await VisitorLog.aggregate([
+      { $match: { utmCompany: { $exists: true, $ne: null, $ne: "" } } },
+      {
+        $group: {
+          _id: "$utmCompany",
+          totalVisits: { $sum: 1 },
+          lastVisited: { $max: "$visitedAt" },
+          uniqueVisitors: { $addToSet: "$hashedIP" },
+          paths: { $push: "$path" },
+          sources: { $addToSet: "$utmSource" }
+        }
+      },
+      {
+        $project: {
+          company: "$_id",
+          totalVisits: 1,
+          lastVisited: 1,
+          uniqueCount: { $size: "$uniqueVisitors" },
+          sources: 1,
+          recentPath: { $arrayElemAt: ["$paths", -1] }
+        }
+      },
+      { $sort: { totalVisits: -1 } }
+    ]);
+
+    const recentUtmVisitors = await VisitorLog.find({
+      utmCompany: { $exists: true, $ne: null, $ne: "" }
+    })
+      .sort({ visitedAt: -1 })
+      .limit(50)
+      .lean();
+
+    const protocol = req.protocol;
+    const host = req.get("host");
+    const baseUrl = `${protocol}://${host}`;
+
+    res.render("admin/utm", {
+      companyLogs,
+      recentUtmVisitors,
+      baseUrl
+    });
+  })
+);
+
 // ================= EXPORT VISITORS =================
 router.get("/admin/export/visitors", isAdmin, asyncHandler(async (req, res) => {
 
