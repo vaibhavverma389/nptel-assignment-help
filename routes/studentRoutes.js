@@ -81,21 +81,22 @@ const isValidWeek = (week) => {
 
 /* ================= DASHBOARD ================= */
 router.get("/dashboard", asyncHandler(async (req, res) => {
-  const { course = "", week = null } = req.query;
+  const { course = "", week = null, demo } = req.query;
+  const isDemo = demo === "true";
   const weekNum = week ? Number(week) : null;
 
-  const subjects = await Subject.find().sort({ name: 1 });
+  let subjects = await Subject.find().sort({ name: 1 }).lean();
   let answers = [];
   let material = null;
 
   if (course && weekNum) {
-    answers = await Answer.find({ course, week: weekNum }).sort({ question: 1 });
+    answers = await Answer.find({ course, week: weekNum }).sort({ question: 1 }).lean();
 
     material = await WeekMaterial.findOne({
       subject: course,
       week: weekNum,
       type: "material"
-    });
+    }).lean();
   }
 
   // Study Insights & Stats
@@ -147,20 +148,104 @@ router.get("/dashboard", asyncHandler(async (req, res) => {
     }
   }
 
+  // Demo Sample Data Fallback & Showcase
+  let displayCourse = course;
+  let displayWeek = weekNum;
+  let displaySubjects = subjects;
+  let displayAnswers = answers;
+  let displayMaterial = material;
+  let displayStreak = streak;
+  let displayPersonal = personalNotesCount;
+  let displayFavorites = favoriteNotesCount;
+  let displayRecent = recentActivityCount;
+  let displayMost = mostViewedSubject;
+
+  if (isDemo) {
+    if (displaySubjects.length === 0) {
+      displaySubjects = [
+        { name: "Deep Learning (IIT Madras)" },
+        { name: "Cloud Computing (IIT Kharagpur)" },
+        { name: "Data Science for Engineers" },
+        { name: "Programming in Java (IIT Kharagpur)" },
+        { name: "Joy of Computing using Python" }
+      ];
+    }
+    if (!displayCourse) {
+      displayCourse = displaySubjects[0].name;
+      displayWeek = 3;
+    }
+    if (displayAnswers.length === 0) {
+      displayAnswers = [
+        { question: 1, option: "B" },
+        { question: 2, option: "D" },
+        { question: 3, option: "A" },
+        { question: 4, option: "C" },
+        { question: 5, option: "A" },
+        { question: 6, option: "C" },
+        { question: 7, option: "B" },
+        { question: 8, option: "D" },
+        { question: 9, option: "A" },
+        { question: 10, option: "C" }
+      ];
+    }
+    if (!displayMaterial) {
+      displayMaterial = {
+        subject: displayCourse,
+        week: displayWeek || 3,
+        type: "material",
+        fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+        fileName: `${displayCourse.replace(/\s+/g, "_")}_Week_${displayWeek || 3}_Guide.pdf`
+      };
+    }
+    displayStreak = 14;
+    displayPersonal = 8;
+    displayFavorites = 12;
+    displayRecent = 24;
+    displayMost = displayCourse;
+  }
+
   res.render("student/dashboard", {
     user: req.user,
-    subjects,
-    course,
-    week: weekNum,
-    answers,
-    material,
-    personalNotesCount,
-    favoriteNotesCount,
-    recentActivityCount,
-    mostViewedSubject,
-    streak
+    subjects: displaySubjects,
+    course: displayCourse,
+    week: displayWeek,
+    answers: displayAnswers,
+    material: displayMaterial,
+    personalNotesCount: displayPersonal,
+    favoriteNotesCount: displayFavorites,
+    recentActivityCount: displayRecent,
+    mostViewedSubject: displayMost,
+    streak: displayStreak,
+    isDemo
   });
 }));
+
+/* ================= PUBLIC PROJECT OVERVIEW ================= */
+router.get("/overview", asyncHandler(async (req, res) => {
+  const [coursesCount, notesCount, answersCount, visitorsCount] = await Promise.all([
+    Subject.countDocuments(),
+    Note.countDocuments({ status: "approved" }),
+    Answer.countDocuments(),
+    VisitorLog.countDocuments()
+  ]);
+
+  res.render("overview", {
+    stats: {
+      coursesCount: coursesCount || 15,
+      notesCount: notesCount || 52,
+      answersCount: answersCount || 160,
+      visitorsCount: visitorsCount || 2480
+    }
+  });
+}));
+
+/* ================= PUBLIC UTM LINK GENERATOR ================= */
+router.get("/utm-builder", (req, res) => {
+  const protocol = req.protocol;
+  const host = req.get("host");
+  const baseUrl = `${protocol}://${host}`;
+  res.render("utm-builder", { baseUrl });
+});
 
 /* ================= STUDY MATERIAL ================= */
 router.get("/study-material", asyncHandler(async (req, res) => {
