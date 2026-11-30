@@ -258,11 +258,30 @@ router.get("/utm-builder", (req, res) => {
 /* ================= STUDY MATERIAL ================= */
 router.get("/study-material", asyncHandler(async (req, res) => {
   const { subject = "" } = req.query;
-  const subjects = await Subject.find().sort({ name: 1 });
+  const isDbReady = mongoose.connection.readyState === 1;
 
+  let subjects = [];
   let materials = [];
-  if (subject) {
-    materials = await WeekMaterial.find({ subject, type: "material" }).sort({ createdAt: -1 }).lean();
+
+  if (isDbReady) {
+    try {
+      subjects = await Subject.find().sort({ name: 1 });
+      if (subject) {
+        materials = await WeekMaterial.find({ subject, type: "material" }).sort({ createdAt: -1 }).lean();
+      }
+    } catch (err) {
+      console.warn("Study material DB query fallback:", err.message);
+    }
+  }
+
+  if (subjects.length === 0) {
+    subjects = [
+      { name: "Deep Learning (IIT Madras)" },
+      { name: "Cloud Computing (IIT Kharagpur)" },
+      { name: "Data Science for Engineers" },
+      { name: "Programming in Java (IIT Kharagpur)" },
+      { name: "Joy of Computing using Python" }
+    ];
   }
 
   res.render("study", { subject, subjects, materials });
