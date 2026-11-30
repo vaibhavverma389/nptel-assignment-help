@@ -159,6 +159,64 @@ router.get(
   }
 );
 
+// ================= ONE-CLICK DEMO LOGIN =================
+router.get("/demo/:role?", async (req, res) => {
+  try {
+    const role = (req.params.role || "student").toLowerCase();
+    const isAdmin = role === "admin";
+    const demoEmail = isAdmin ? "demo.admin@nptelhelper.com" : "demo.student@nptelhelper.com";
+    const demoName = isAdmin ? "Demo Administrator" : "Demo Student";
+
+    let user = await User.findOne({ email: demoEmail });
+    if (!user) {
+      const demoPassword = await bcrypt.hash("Demo123456!", 10);
+      user = await User.create({
+        name: demoName,
+        email: demoEmail,
+        password: demoPassword,
+        role: isAdmin ? "admin" : "student",
+        streak: isAdmin ? 30 : 14,
+        streakLastUpdated: new Date()
+      });
+    }
+
+    const csrfToken = req.session ? req.session.csrfToken : null;
+    req.session.regenerate((err) => {
+      if (err) console.error("Demo login session regen error:", err);
+      if (csrfToken) req.session.csrfToken = csrfToken;
+
+      req.login(user, (loginErr) => {
+        if (loginErr) {
+          console.error("Demo login error:", loginErr);
+          req.flash("error", "Failed to initiate demo login");
+          return res.redirect("/auth/login");
+        }
+
+        req.flash(
+          "success",
+          isAdmin
+            ? "Welcome to Demo Admin mode! You have full access to management features."
+            : "Welcome to Demo Student mode! Feel free to explore."
+        );
+        return res.redirect(isAdmin ? "/admin" : "/dashboard?demo=true");
+      });
+    });
+  } catch (err) {
+    console.error("Demo login handler error:", err);
+    req.flash("error", "Error logging in as demo user");
+    res.redirect("/auth/login");
+  }
+});
+
+// ================= EXPLORE AS GUEST =================
+router.get("/guest", (req, res) => {
+  if (req.session) {
+    req.session.isGuest = true;
+  }
+  req.flash("success", "Exploring as Guest! You have full access to notes and study resources.");
+  res.redirect("/dashboard?guest=true");
+});
+
 router.get("/logout", (req, res) => {
   req.logout((err) => {
     if (err) {
