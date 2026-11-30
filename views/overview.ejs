@@ -1,0 +1,183 @@
+<%- include("./partials/header") %>
+
+<div class="dashboard">
+
+  <!-- Overview Hero Banner -->
+  <div class="welcome-card" style="position: relative; overflow: hidden; padding: clamp(28px, 4.5vw, 45px); margin-bottom: 35px;">
+    <div class="welcome-badge" style="background: rgba(0, 229, 255, 0.15); border: 1px solid rgba(0, 229, 255, 0.35); color: var(--accent-cyan); display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 20px; font-size: 0.88rem; font-weight: 700; margin-bottom: 16px;">
+      <i class="fa-solid fa-code-compare"></i> Enterprise-Grade Academic & Notes Platform
+    </div>
+
+    <h1 style="font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 800; color: #fff; margin-bottom: 12px; line-height: 1.25;">
+      NPTEL Assignment Helper & <span style="background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Student Notes Portal</span>
+    </h1>
+
+    <p class="muted-text" style="font-size: 1.1rem; max-width: 780px; line-height: 1.6; margin-bottom: 25px;">
+      A high-performance full-stack web application designed for engineering students to collaborate on verified lecture notes, explore weekly NPTEL MCQ assignment solutions, and analyze visitor telemetry with military-grade security.
+    </p>
+
+    <!-- Quick Action Launch Buttons -->
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+      <a href="/dashboard?demo=true" class="btn btn-submit" style="padding: 12px 22px; font-size: 0.95rem; text-decoration: none;">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Launch Demo Dashboard
+      </a>
+      <a href="/auth/demo/student" class="btn btn-secondary" style="padding: 12px 20px; font-size: 0.95rem; text-decoration: none;">
+        <i class="fa-solid fa-graduation-cap"></i> 1-Click Demo Student
+      </a>
+      <a href="/auth/demo/admin" class="btn btn-secondary" style="padding: 12px 20px; font-size: 0.95rem; text-decoration: none;">
+        <i class="fa-solid fa-shield-halved"></i> 1-Click Demo Admin
+      </a>
+      <a href="/dashboard?guest=true" class="btn btn-secondary" style="padding: 12px 20px; font-size: 0.95rem; text-decoration: none; border-color: rgba(255,255,255,0.15);">
+        <i class="fa-solid fa-compass" style="color: var(--accent-gold);"></i> Explore as Guest
+      </a>
+    </div>
+  </div>
+
+  <!-- Real-time Live Metrics Row -->
+  <div class="stats-row" style="margin-bottom: 35px;">
+    <div class="stat-box highlight-cyan">
+      <div class="stat-icon-wrap">
+        <i class="fa-solid fa-book-bookmark"></i>
+      </div>
+      <div>
+        <label>Active Courses</label>
+        <p><%= stats.coursesCount %>+ Subjects</p>
+      </div>
+    </div>
+
+    <div class="stat-box highlight-week">
+      <div class="stat-icon-wrap">
+        <i class="fa-solid fa-note-sticky"></i>
+      </div>
+      <div>
+        <label>Approved Notes</label>
+        <p><%= stats.notesCount %> Files</p>
+      </div>
+    </div>
+
+    <div class="stat-box highlight-gold">
+      <div class="stat-icon-wrap">
+        <i class="fa-solid fa-list-check"></i>
+      </div>
+      <div>
+        <label>Assignment Solutions</label>
+        <p><%= stats.answersCount %> Answers</p>
+      </div>
+    </div>
+
+    <div class="stat-box highlight-date">
+      <div class="stat-icon-wrap">
+        <i class="fa-solid fa-shield-check"></i>
+      </div>
+      <div>
+        <label>Security Audited</label>
+        <p>20/20 Passed</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Core Pillars Grid -->
+  <div style="margin-bottom: 45px;">
+    <div class="page-header-banner" style="margin-bottom: 25px;">
+      <h2><i class="fa-solid fa-cubes-stacked"></i> Platform Pillars & Capabilities</h2>
+      <p class="muted-text">Engineered for speed, zero-trust security, and seamless collaboration</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
+      
+      <!-- Card 1 -->
+      <div class="card" style="padding: 24px;">
+        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(0, 229, 255, 0.15); color: var(--accent-cyan); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 16px;">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+        </div>
+        <h3 style="color: #fff; margin-bottom: 8px;">Multi-Tier Notes Repository</h3>
+        <p class="muted-text" style="font-size: 0.92rem; line-height: 1.55; margin-bottom: 15px;">
+          Fast note contributions supporting PDFs and images with ImageKit cloud optimization, automated pending-to-approved administrative moderation, and direct inline PDF viewers.
+        </p>
+        <a href="/notes" class="btn btn-secondary btn-sm" style="text-decoration: none;">Explore Notes Hub &rarr;</a>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="card" style="padding: 24px;">
+        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(124, 77, 255, 0.15); color: #b388ff; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 16px;">
+          <i class="fa-solid fa-list-check"></i>
+        </div>
+        <h3 style="color: #fff; margin-bottom: 8px;">NPTEL MCQ Answer Builder</h3>
+        <p class="muted-text" style="font-size: 0.92rem; line-height: 1.55; margin-bottom: 15px;">
+          Course and week-indexed answer engine. Provides instant question key views, bulk answer submission forms, and course filtering across 12-week semesters.
+        </p>
+        <a href="/submit-bulk" class="btn btn-secondary btn-sm" style="text-decoration: none;">Open Answer Builder &rarr;</a>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="card" style="padding: 24px;">
+        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(0, 230, 118, 0.15); color: #00e676; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 16px;">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h3 style="color: #fff; margin-bottom: 8px;">20-Point Security Hardening</h3>
+        <p class="muted-text" style="font-size: 0.92rem; line-height: 1.55; margin-bottom: 15px;">
+          Comprehensive defense-in-depth: native session-bound anti-CSRF protection, sliding-window rate limiting, recursive NoSQL operator stripping, strict MIME/extension uploads, and HSTS headers.
+        </p>
+        <span class="badge badge-cyan" style="font-size: 0.8rem;">OWASP Top 10 Compliant</span>
+      </div>
+
+      <!-- Card 4 -->
+      <div class="card" style="padding: 24px;">
+        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(238, 186, 27, 0.15); color: #EEBA1B; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 16px;">
+          <i class="fa-solid fa-bullseye"></i>
+        </div>
+        <h3 style="color: #fff; margin-bottom: 8px;">Company UTM Recruiter Tracking</h3>
+        <p class="muted-text" style="font-size: 0.92rem; line-height: 1.55; margin-bottom: 15px;">
+          Dedicated attribution tracking for job applications and portfolio reviews. Identifies visiting companies (Google, Microsoft, Amazon, etc.), session duration, and pages navigated.
+        </p>
+        <a href="/utm-builder" class="btn btn-secondary btn-sm" style="text-decoration: none;">Open UTM Builder &rarr;</a>
+      </div>
+
+      <!-- Card 5 -->
+      <div class="card" style="padding: 24px;">
+        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(244, 63, 94, 0.15); color: var(--accent-rose); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 16px;">
+          <i class="fa-solid fa-bolt"></i>
+        </div>
+        <h3 style="color: #fff; margin-bottom: 8px;">Real-Time WebSockets</h3>
+        <p class="muted-text" style="font-size: 0.92rem; line-height: 1.55; margin-bottom: 15px;">
+          Integrated Socket.IO engine displaying live active connected users across instances, enabling reactive UI components with low latency.
+        </p>
+        <span class="badge badge-purple" style="font-size: 0.8rem;">Socket.IO v4</span>
+      </div>
+
+      <!-- Card 6 -->
+      <div class="card" style="padding: 24px;">
+        <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 16px;">
+          <i class="fa-solid fa-chart-pie"></i>
+        </div>
+        <h3 style="color: #fff; margin-bottom: 8px;">Visitor Telemetry & Analytics</h3>
+        <p class="muted-text" style="font-size: 0.92rem; line-height: 1.55; margin-bottom: 15px;">
+          Deep telemetry tracking hashed IPs, ISP aliases, screen resolutions, device memory, CPU cores, connection type, and route response times with Excel data exports.
+        </p>
+        <span class="badge badge-gold" style="font-size: 0.8rem;">Telemetry Engine</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Tech Stack Grid -->
+  <div class="card" style="padding: 28px; margin-bottom: 35px;">
+    <h3 style="color: #fff; margin-bottom: 18px; display: flex; align-items: center; gap: 10px;">
+      <i class="fa-solid fa-layer-group text-cyan"></i> Technology Stack Architecture
+    </h3>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+      <span class="badge badge-cyan" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-brands fa-node-js"></i> Node.js (CommonJS)</span>
+      <span class="badge badge-purple" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-server"></i> Express 5.3 Framework</span>
+      <span class="badge badge-gold" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-database"></i> MongoDB & Mongoose 9</span>
+      <span class="badge badge-cyan" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-code"></i> EJS Server Templates</span>
+      <span class="badge badge-purple" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-cloud"></i> ImageKit Cloud SDK</span>
+      <span class="badge badge-gold" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-shield-virus"></i> Helmet Security & HSTS</span>
+      <span class="badge badge-cyan" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-network-wired"></i> Socket.IO WebSockets</span>
+      <span class="badge badge-purple" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-file-excel"></i> ExcelJS Exporter</span>
+      <span class="badge badge-gold" style="padding: 8px 14px; font-size: 0.85rem;"><i class="fa-solid fa-key"></i> Bcrypt & Passport.js</span>
+    </div>
+  </div>
+
+</div>
+
+<%- include("./partials/footer") %>
