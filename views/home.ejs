@@ -1,47 +1,54 @@
 <%- include("./partials/header") %>
 
-<div class="landing-wrapper">
+<div class="landing-wrapper" style="padding-top: 20px;">
 
   <!-- Hero Section -->
-  <section class="hero-section">
-    <div class="hero-badge">
-      <i class="fa-solid fa-sparkles"></i> Premier NPTEL & Academic Resource Portal
+  <section class="hero-section" style="text-align: center; max-width: 950px; margin: 0 auto; padding: 40px 20px 50px;">
+    
+    <div class="hero-badge" style="display: inline-flex; align-items: center; gap: 8px; background: rgba(139, 92, 246, 0.12); border: 1px solid rgba(139, 92, 246, 0.35); color: #c4b5fd; padding: 6px 18px; border-radius: 9999px; font-size: 0.86rem; font-weight: 700; margin-bottom: 24px; box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);">
+      <i class="fa-solid fa-sparkles" style="color: #a78bfa;"></i>
+      <span>Premier NPTEL & Academic Resource Portal</span>
+      <span style="background: rgba(6, 182, 212, 0.2); color: #22d3ee; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; margin-left: 4px;">2026 Ready</span>
     </div>
 
-    <h1 class="hero-title">
-      Master Your Courses with <span>Weekly Assignment Answers</span> & Notes
+    <h1 class="hero-title" style="font-size: clamp(2.4rem, 5.5vw, 4.2rem); font-weight: 900; line-height: 1.15; letter-spacing: -0.035em; color: #ffffff; margin-bottom: 20px;">
+      Master Your Courses with <span style="background: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 50%, #ec4899 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Weekly Solutions</span> & Curated Notes
     </h1>
 
-    <p class="hero-subtitle">
-      Access curated NPTEL assignment solutions, official study materials, student notes, and weekly updates all in one fast, modern dashboard.
+    <p class="hero-subtitle" style="font-size: clamp(1.05rem, 2vw, 1.25rem); color: #94a3b8; max-width: 720px; margin: 0 auto 36px; line-height: 1.6;">
+      Instant access to verified NPTEL assignment solutions, official study materials, community student notes, and live weekly progress tracking — without any friction.
     </p>
 
-    <div class="hero-cta-group" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
-      <a href="/dashboard?demo=true" class="btn btn-submit btn-lg">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> Try Demo Dashboard
+    <!-- Hero CTA Buttons -->
+    <div class="hero-cta-group" style="display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: center; margin-bottom: 50px;">
+      <a href="/dashboard" class="btn btn-submit" style="padding: 14px 28px; font-size: 1rem; border-radius: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 10px;">
+        <i class="fa-solid fa-gauge-high"></i> Launch Dashboard
       </a>
-      <a href="/dashboard?guest=true" class="btn btn-secondary btn-lg">
-        <i class="fa-solid fa-compass" style="color: var(--accent-gold);"></i> Explore as Guest
+      <a href="/dashboard?demo=true" class="btn btn-secondary" style="padding: 14px 26px; font-size: 1rem; border-radius: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; border-color: rgba(6, 182, 212, 0.4); color: #67e8f9;">
+        <i class="fa-solid fa-wand-magic-sparkles" style="color: #22d3ee;"></i> Instant Demo Showcase
       </a>
-      <a href="/overview" class="btn btn-secondary btn-lg">
-        <i class="fa-solid fa-circle-info"></i> Project Overview
+      <a href="/notes" class="btn btn-secondary" style="padding: 14px 24px; font-size: 1rem; border-radius: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-book"></i> Notes Hub
+      </a>
+      <a href="/overview" class="btn btn-secondary" style="padding: 14px 22px; font-size: 0.95rem; border-radius: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; color: #cbd5e1;">
+        <i class="fa-solid fa-circle-info"></i> Project Specs
       </a>
     </div>
 
     <!-- Quick Stats Bar -->
-    <div class="stats-row hero-stats">
+    <div class="stats-row hero-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; text-align: left;">
 
       <div class="stat-box highlight-week">
         <div class="stat-icon-wrap">
           <i class="fa-solid fa-book-bookmark"></i>
         </div>
         <div>
-          <label>Available Courses</label>
-          <p>Multiple Subjects</p>
+          <label>Course Catalog</label>
+          <p>12+ Subjects</p>
         </div>
       </div>
 
-      <div class="stat-box highlight-date">
+      <div class="stat-box highlight-cyan">
         <div class="stat-icon-wrap">
           <i class="fa-solid fa-clock-rotate-left"></i>
         </div>
@@ -51,23 +58,23 @@
         </div>
       </div>
 
-      <div class="stat-box highlight-streak">
+      <div class="stat-box highlight-gold">
         <div class="stat-icon-wrap">
           <i class="fa-solid fa-file-pdf"></i>
         </div>
         <div>
-          <label>Built-in Viewer</label>
-          <p>Instant PDF Access</p>
+          <label>Study Guides</label>
+          <p>Instant PDF</p>
         </div>
       </div>
 
-      <div class="stat-box highlight-cyan">
+      <div class="stat-box highlight-streak">
         <div class="stat-icon-wrap">
-          <i class="fa-solid fa-users"></i>
+          <i class="fa-solid fa-bolt"></i>
         </div>
         <div>
-          <label>Peer Network</label>
-          <p>Shared Student Notes</p>
+          <label>Access Type</label>
+          <p>Open & Free</p>
         </div>
       </div>
 
@@ -75,53 +82,76 @@
   </section>
 
   <!-- How It Works Section -->
-  <section class="section-container" style="margin-top: 40px;">
-    <div class="section-header">
-      <span class="section-tag"><i class="fa-solid fa-lightbulb"></i> How It Works</span>
-      <h2>Simplified Learning Workflow</h2>
-      <p class="muted-text">Everything you need to complete assignments and prepare for exams</p>
+  <section class="section-container" style="max-width: 1100px; margin: 40px auto 20px;">
+    <div class="section-header" style="text-align: center; margin-bottom: 35px;">
+      <span class="badge badge-purple" style="margin-bottom: 12px;">
+        <i class="fa-solid fa-lightbulb"></i> Systematic Workflow
+      </span>
+      <h2 style="font-size: 2.2rem; font-weight: 800; color: #ffffff; margin-bottom: 8px;">
+        Designed for Academic Speed & Simplicity
+      </h2>
+      <p class="muted-text" style="font-size: 1.05rem; max-width: 600px; margin: 0 auto;">
+        From weekly assignment submissions to exam revision formula sheets in 3 straightforward steps.
+      </p>
     </div>
 
-    <div class="workflow-grid">
-      <div class="workflow-card">
-        <div class="step-num">01</div>
-        <div class="workflow-icon"><i class="fa-solid fa-list-check"></i></div>
-        <h3>Select Your Subject</h3>
-        <p>Choose from our comprehensive collection of active NPTEL and academic courses.</p>
+    <div class="workflow-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px;">
+      <div class="workflow-card" style="padding: 30px; position: relative;">
+        <div class="step-num" style="position: absolute; top: 20px; right: 24px; font-size: 2.4rem; font-weight: 900; color: rgba(255,255,255,0.06); font-family: 'Plus Jakarta Sans', sans-serif;">01</div>
+        <div class="workflow-icon" style="width: 50px; height: 50px; border-radius: 12px; background: rgba(139, 92, 246, 0.15); color: #a78bfa; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 20px;">
+          <i class="fa-solid fa-list-check"></i>
+        </div>
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 10px;">Select Your Course</h3>
+        <p class="muted-text" style="font-size: 0.95rem; line-height: 1.6; margin: 0;">
+          Choose from active IIT Madras, IIT Kharagpur, and NPTEL online course selections across engineering and sciences.
+        </p>
       </div>
 
-      <div class="workflow-card">
-        <div class="step-num">02</div>
-        <div class="workflow-icon"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
-        <h3>View Weekly Solutions</h3>
-        <p>Browse week-by-week assignment PDFs, answer keys, and official study materials.</p>
+      <div class="workflow-card" style="padding: 30px; position: relative;">
+        <div class="step-num" style="position: absolute; top: 20px; right: 24px; font-size: 2.4rem; font-weight: 900; color: rgba(255,255,255,0.06); font-family: 'Plus Jakarta Sans', sans-serif;">02</div>
+        <div class="workflow-icon" style="width: 50px; height: 50px; border-radius: 12px; background: rgba(6, 182, 212, 0.15); color: #22d3ee; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 20px;">
+          <i class="fa-solid fa-magnifying-glass-chart"></i>
+        </div>
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 10px;">Review Answers & Guides</h3>
+        <p class="muted-text" style="font-size: 0.95rem; line-height: 1.6; margin: 0;">
+          Inspect week-by-week verified MCQ solutions, download lecture slide summaries, and access official answer sheets.
+        </p>
       </div>
 
-      <div class="workflow-card">
-        <div class="step-num">03</div>
-        <div class="workflow-icon"><i class="fa-solid fa-bookmark"></i></div>
-        <h3>Save & Share Notes</h3>
-        <p>Bookmark your favorite resources, upload personal notes, and track your study streak.</p>
+      <div class="workflow-card" style="padding: 30px; position: relative;">
+        <div class="step-num" style="position: absolute; top: 20px; right: 24px; font-size: 2.4rem; font-weight: 900; color: rgba(255,255,255,0.06); font-family: 'Plus Jakarta Sans', sans-serif;">03</div>
+        <div class="workflow-icon" style="width: 50px; height: 50px; border-radius: 12px; background: rgba(245, 158, 11, 0.15); color: #fbbf24; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 20px;">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+        </div>
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 10px;">Share & Collaborate</h3>
+        <p class="muted-text" style="font-size: 0.95rem; line-height: 1.6; margin: 0;">
+          Bookmark frequent subjects to your favorites, contribute peer notes, and build an uninterrupted learning streak.
+        </p>
       </div>
     </div>
   </section>
 
-  <!-- Quick Action & Community Banner -->
-  <section class="section-container" style="margin-top: 40px;">
-    <div class="bus-card-link">
-      <div class="bus-card">
-        <div class="bus-card-badge">
-          <i class="fa-brands fa-whatsapp"></i> Official Community
+  <!-- Community Banner -->
+  <section class="section-container" style="max-width: 1100px; margin: 40px auto 60px;">
+    <div class="bus-card" style="background: linear-gradient(135deg, rgba(37, 211, 102, 0.1) 0%, rgba(15, 20, 34, 0.9) 100%); border: 1px solid rgba(37, 211, 102, 0.25); border-radius: 18px; padding: clamp(24px, 4vw, 36px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px;">
+      <div style="max-width: 650px;">
+        <div class="badge badge-emerald" style="margin-bottom: 12px;">
+          <i class="fa-brands fa-whatsapp"></i> Instant Alert Network
         </div>
-        <h3>Join NPTEL Assignment Discussion Group</h3>
-        <p>Get instant notifications when new weekly assignment answers and study guides are published!</p>
-        <a href="https://whatsapp.com" target="_blank" class="btn-join">
-          <i class="fa-brands fa-whatsapp"></i> Join WhatsApp Group
-        </a>
+        <h3 style="font-size: 1.6rem; font-weight: 800; color: #ffffff; margin-bottom: 8px;">
+          Join the NPTEL Student Community
+        </h3>
+        <p class="muted-text" style="font-size: 0.98rem; margin: 0; line-height: 1.5;">
+          Receive real-time notifications the moment new weekly assignment solutions and semester study guides are released.
+        </p>
       </div>
+      <a href="https://chat.whatsapp.com" target="_blank" class="btn" style="background: #25d366; color: #000; font-weight: 800; padding: 12px 24px; border-radius: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 18px rgba(37, 211, 102, 0.35);">
+        <i class="fa-brands fa-whatsapp" style="font-size: 1.2rem;"></i> Join Discussion Group
+      </a>
     </div>
   </section>
 
 </div>
 
-<%- include("./partials/footer") %>
+<%- include("./partials/footer") %>
+
