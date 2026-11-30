@@ -240,6 +240,22 @@ module.exports = (req, res, next) => {
   const uaParsed = parseUserAgent(ua);
   const requestMeta = extractRequestMeta(req);
 
+  // Extract UTM attribution parameters
+  const utmSource = req.query.utm_source ? String(req.query.utm_source).trim() : null;
+  const utmMedium = req.query.utm_medium ? String(req.query.utm_medium).trim() : null;
+  const utmCampaign = req.query.utm_campaign ? String(req.query.utm_campaign).trim() : null;
+  const utmCompany = req.query.utm_company || req.query.company
+    ? String(req.query.utm_company || req.query.company).trim()
+    : null;
+
+  // Persist UTM parameters in session for multi-page attribution
+  if (req.session) {
+    if (utmCompany) req.session.utmCompany = utmCompany;
+    if (utmSource) req.session.utmSource = utmSource;
+    if (utmMedium) req.session.utmMedium = utmMedium;
+    if (utmCampaign) req.session.utmCampaign = utmCampaign;
+  }
+
   // Extract or establish client session ID
   let clientSessionId = null;
   const cookieHeader = req.headers.cookie;
@@ -276,8 +292,9 @@ module.exports = (req, res, next) => {
         try { geo = await getGeoData(ip); } catch {}
       }
 
-      // Only log Indian traffic (skip if geo lookup failed for unknown IPs)
-      if (geo.country && geo.country !== "IN") return;
+      // Only log Indian traffic unless it carries recruiter/company UTM attribution
+      const hasUTM = Boolean(utmCompany || utmSource || req.session?.utmCompany);
+      if (geo.country && geo.country !== "IN" && !hasUTM) return;
 
       await VisitorLog.create({
         // User identity
@@ -327,6 +344,12 @@ module.exports = (req, res, next) => {
         secFetchMode: requestMeta.secFetchMode,
         protocol: requestMeta.protocol,
         queryParams: requestMeta.queryParams,
+
+        // 🎯 Company & Recruiter UTM Attribution
+        utmSource: utmSource || req.session?.utmSource || null,
+        utmMedium: utmMedium || req.session?.utmMedium || null,
+        utmCampaign: utmCampaign || req.session?.utmCampaign || null,
+        utmCompany: utmCompany || req.session?.utmCompany || null,
 
         visitedAt: new Date(),
       });
