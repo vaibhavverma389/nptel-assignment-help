@@ -238,12 +238,12 @@ router.get("/pdf/:type/:week", asyncHandler(async (req, res) => {
 }));
 
 /* ================= SINGLE ANSWER SUBMIT ================= */
-router.get("/submit", isAuth, asyncHandler(async (req, res) => {
+router.get("/submit", asyncHandler(async (req, res) => {
   const subjects = await Subject.find().sort({ name: 1 });
   res.render("student/submit", { subjects });
 }));
 
-router.post("/submit", isAuth, asyncHandler(async (req, res) => {
+router.post("/submit", asyncHandler(async (req, res) => {
   const { course, week, question, option } = req.body;
 
   if (!isValidWeek(week)) {
@@ -255,15 +255,15 @@ router.post("/submit", isAuth, asyncHandler(async (req, res) => {
     week: Number(week),
     question: Number(question),
     option,
-    user: req.user.name,
-    email: req.user.email
+    user: req.user ? req.user.name : "Guest Contributor",
+    email: req.user ? req.user.email : "guest@student.portal"
   });
 
   res.redirect(`/dashboard?course=${course}&week=${week}`);
 }));
 
 /* ================= BULK ANSWER SUBMIT ================= */
-router.get("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
+router.get("/submit-bulk", asyncHandler(async (req, res) => {
   const subjects = await Subject.find().sort({ name: 1 });
   const { course = "", week = 1 } = req.query;
   const selectedWeek = Number(week);
@@ -271,9 +271,9 @@ router.get("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
   let existingAnswers = [];
 
   if (course) {
+    const userEmail = req.user ? req.user.email : "guest@student.portal";
     existingAnswers = await Answer.find({
-      email: req.user.email,
-      user: req.user.name,
+      email: userEmail,
       course,
       week: selectedWeek
     }).sort({ question: 1 });
@@ -287,7 +287,7 @@ router.get("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
   });
 }));
 
-router.post("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
+router.post("/submit-bulk", asyncHandler(async (req, res) => {
   let { course, week, questions, options } = req.body;
 
   if (!course || !week || !questions || !options) {
@@ -300,19 +300,21 @@ router.post("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
     return res.status(400).send("Invalid Week");
   }
 
+  const userEmail = req.user ? req.user.email : "guest@student.portal";
+  const userName = req.user ? req.user.name : "Guest Contributor";
+
   const questionsArray = Array.isArray(questions) ? questions : [questions];
   const optionsArray = Array.isArray(options) ? options : [options];
 
   await Answer.deleteMany({
-    email: req.user.email,
-    user: req.user.name,
+    email: userEmail,
     course,
     week: weekNum
   });
 
   const answerDocs = questionsArray.map((q, i) => ({
-    email: req.user.email,
-    user: req.user.name,
+    email: userEmail,
+    user: userName,
     course,
     week: weekNum,
     question: Number(q),
@@ -327,7 +329,7 @@ router.post("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
 /* ================= NOTES MANAGEMENT ================= */
 
 // List notes (All Students + Subject Filter + Admin Materials)
-router.get("/notes", isAuth, asyncHandler(async (req, res) => {
+router.get("/notes", asyncHandler(async (req, res) => {
   const { subject = "" } = req.query;
   const subjects = await Subject.find().sort({ name: 1 }).lean();
 
@@ -360,13 +362,13 @@ router.get("/notes", isAuth, asyncHandler(async (req, res) => {
 }));
 
 // Render Upload note page
-router.get("/upload", isAuth, asyncHandler(async (req, res) => {
+router.get("/upload", asyncHandler(async (req, res) => {
   const subjects = await Subject.find().sort({ name: 1 }).lean();
   res.render("student/upload", { subjects });
 }));
 
 // Handle note upload (file/text)
-router.post("/upload", isAuth, uploadLimiter, handleUpload, asyncHandler(async (req, res) => {
+router.post("/upload", uploadLimiter, handleUpload, asyncHandler(async (req, res) => {
   const { title, description, subject } = req.body;
 
   if (!title || !subject) {
@@ -380,7 +382,7 @@ router.post("/upload", isAuth, uploadLimiter, handleUpload, asyncHandler(async (
   if (req.file) {
     try {
       const sanitizedOriginalName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const safeUserName = (req.user.name || "student").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const safeUserName = (req.user ? req.user.name : "guest").replace(/[^a-zA-Z0-9_-]/g, "_");
       const result = await imagekit.upload({
         file: req.file.buffer,
         fileName: `${safeUserName}-note-${Date.now()}-${sanitizedOriginalName}`,
@@ -401,8 +403,9 @@ router.post("/upload", isAuth, uploadLimiter, handleUpload, asyncHandler(async (
     subject,
     fileUrl,
     fileName,
-    email: req.user.email,
-    user: req.user.name,
+    email: req.user ? req.user.email : "guest@student.portal",
+    user: req.user ? req.user.name : "Guest Contributor",
+    status: "pending",
     lastAccessed: new Date()
   });
 
@@ -420,11 +423,16 @@ router.post("/upload", isAuth, uploadLimiter, handleUpload, asyncHandler(async (
     timestamp: new Date()
   });
 
-  res.redirect("/notes?success=Note added successfully");
+  res.redirect("/notes?success=Note added successfully and submitted for approval");
 }));
 
 // Toggle Favorite status
-router.post("/notes/favorite/:id", isAuth, asyncHandler(async (req, res) => {
+router.post("/notes/favorite/:id", asyncHandler(async (req, res) => {
+  if (!req.user) {
+    req.flash("error", "Please login to bookmark notes to your favorites.");
+    return res.redirect("/auth/login");
+  }
+
   const note = await Note.findOne({ _id: req.params.id, email: req.user.email });
   if (note) {
     note.isFavorite = !note.isFavorite;
@@ -434,19 +442,25 @@ router.post("/notes/favorite/:id", isAuth, asyncHandler(async (req, res) => {
 }));
 
 // Favorite Notes list
-router.get("/favorites", isAuth, asyncHandler(async (req, res) => {
+router.get("/favorites", asyncHandler(async (req, res) => {
+  if (!req.user) {
+    return res.render("student/favorites", { notes: [] });
+  }
   const notes = await Note.find({ email: req.user.email, isFavorite: true }).sort({ createdAt: -1 }).lean();
   res.render("student/favorites", { notes });
 }));
 
 // Recent Activity
-router.get("/recent", isAuth, asyncHandler(async (req, res) => {
+router.get("/recent", asyncHandler(async (req, res) => {
+  if (!req.user) {
+    return res.render("student/recent", { notes: [] });
+  }
   const notes = await Note.find({ email: req.user.email }).sort({ lastAccessed: -1 }).limit(12).lean();
   res.render("student/recent", { notes });
 }));
 
 // Search Notes
-router.get("/search", isAuth, asyncHandler(async (req, res) => {
+router.get("/search", asyncHandler(async (req, res) => {
   const { query = "" } = req.query;
   let notes = [];
   if (query.trim()) {
@@ -477,9 +491,8 @@ router.get("/search", isAuth, asyncHandler(async (req, res) => {
   res.render("student/search", { notes, query });
 }));
 
-
 // View Single Note (tracks access / downloads / views)
-router.get("/notes/view/:id", isAuth, asyncHandler(async (req, res) => {
+router.get("/notes/view/:id", asyncHandler(async (req, res) => {
   const note = await Note.findById(req.params.id);
   if (!note) {
     return res.status(404).render("404");
@@ -512,7 +525,12 @@ router.get("/notes/view/:id", isAuth, asyncHandler(async (req, res) => {
 }));
 
 // Edit Note GET
-router.get("/notes/edit/:id", isAuth, asyncHandler(async (req, res) => {
+router.get("/notes/edit/:id", asyncHandler(async (req, res) => {
+  if (!req.user) {
+    req.flash("error", "Please login to edit your notes.");
+    return res.redirect("/auth/login");
+  }
+
   const query = { _id: req.params.id };
   if (req.user.role !== 'admin') {
     query.email = req.user.email;
@@ -526,7 +544,12 @@ router.get("/notes/edit/:id", isAuth, asyncHandler(async (req, res) => {
 }));
 
 // Edit Note POST
-router.post("/notes/edit/:id", isAuth, asyncHandler(async (req, res) => {
+router.post("/notes/edit/:id", asyncHandler(async (req, res) => {
+  if (!req.user) {
+    req.flash("error", "Please login to edit your notes.");
+    return res.redirect("/auth/login");
+  }
+
   const { title, description, subject } = req.body;
   const query = { _id: req.params.id };
   if (req.user.role !== 'admin') {
@@ -547,7 +570,12 @@ router.post("/notes/edit/:id", isAuth, asyncHandler(async (req, res) => {
 }));
 
 // Delete Note POST
-router.post("/notes/delete/:id", isAuth, asyncHandler(async (req, res) => {
+router.post("/notes/delete/:id", asyncHandler(async (req, res) => {
+  if (!req.user) {
+    req.flash("error", "Please login to delete your notes.");
+    return res.redirect("/auth/login");
+  }
+
   const query = { _id: req.params.id };
   if (req.user.role !== 'admin') {
     query.email = req.user.email;
@@ -577,7 +605,7 @@ router.post("/notes/delete/:id", isAuth, asyncHandler(async (req, res) => {
 }));
 
 // Download Student Note
-router.get("/notes/download/:id", isAuth, asyncHandler(async (req, res) => {
+router.get("/notes/download/:id", asyncHandler(async (req, res) => {
   const note = await Note.findById(req.params.id);
   if (!note || !note.fileUrl) {
     return res.status(404).send("File not found");
@@ -609,7 +637,7 @@ router.get("/notes/download/:id", isAuth, asyncHandler(async (req, res) => {
 }));
 
 // Download WeekMaterial (Admin PDF)
-router.get("/materials/download/:id", isAuth, asyncHandler(async (req, res) => {
+router.get("/materials/download/:id", asyncHandler(async (req, res) => {
   const material = await WeekMaterial.findById(req.params.id);
   if (!material || !material.fileUrl) {
     return res.status(404).send("File not found");
