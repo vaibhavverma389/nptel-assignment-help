@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 mongoose.set("bufferCommands", false);
 
 let isConnected = false;
+let warnedMissingUri = false;
 
 const connectDB = async () => {
   if (isConnected || mongoose.connection.readyState === 1) {
@@ -11,7 +12,10 @@ const connectDB = async () => {
   }
 
   if (!process.env.MONGO_URI) {
-    console.warn("⚠️ MONGO_URI is not set in environment variables. Database operations will be skipped.");
+    if (!warnedMissingUri) {
+      warnedMissingUri = true;
+      console.warn("⚠️ MONGO_URI is not set in environment variables. Database operations will be skipped.");
+    }
     return;
   }
 
