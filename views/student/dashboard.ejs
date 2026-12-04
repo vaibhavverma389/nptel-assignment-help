@@ -203,16 +203,20 @@
     <div class="card-header-flex" style="margin-bottom: 20px;">
       <div>
         <h3><i class="fa-solid fa-layer-group" style="color: var(--accent-purple); margin-right: 6px;"></i> Browse Notes by Course</h3>
-        <p class="muted-text">Explore student-contributed notes and resources by your enrolled subject.</p>
+        <p class="muted-text" style="margin-bottom: 0;">Explore student-contributed notes and resources by your enrolled subject.</p>
       </div>
+      <span class="badge badge-purple">
+        <i class="fa-solid fa-book"></i> <%= subjects.length %> Courses
+      </span>
     </div>
 
     <div class="subject-grid">
       <% subjects.forEach(s => { %>
-        <a href="/notes?subject=<%= encodeURIComponent(s.name) %>" class="subject-card-box">
+        <a href="/notes?subject=<%= encodeURIComponent(s.name) %>" class="subject-card-box" title="Browse <%= s.name %> notes">
           <div class="subject-box-icon"><i class="fa-solid fa-book-bookmark"></i></div>
           <div class="subject-box-info">
             <span class="subject-box-title"><%= s.name %></span>
+            <span style="font-size: 0.72rem; color: var(--text-tertiary); display: block; margin-top: 2px;">View notes &amp; guides</span>
           </div>
           <i class="fa-solid fa-chevron-right subject-box-arrow"></i>
         </a>
