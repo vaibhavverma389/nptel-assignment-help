@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const mongoose = require("mongoose");
 const ContactMessage = require("../models/ContactMessage");
 const { contactLimiter } = require("../middlewares/rateLimiter");
 
@@ -17,6 +18,11 @@ router.post("/contact-us", contactLimiter, async (req, res) => {
     const safeEmail = String(email).trim().toLowerCase().slice(0, 150);
     const safeMobile = String(mobile).trim().slice(0, 20);
     const safeMessage = String(message).trim().slice(0, 2000);
+
+    if (mongoose.connection.readyState !== 1) {
+      req.flash("error", "Support database is currently in offline preview mode. Please configure MONGO_URI to save inquiries.");
+      return res.redirect(req.get("Referrer") || "/");
+    }
 
     await ContactMessage.create({
       name: safeName,

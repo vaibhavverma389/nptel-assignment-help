@@ -12,7 +12,58 @@ const Note = require("../models/Note");
 const VisitorLog = require("../models/VisitorLog");
 const ActivityLog = require("../models/ActivityLog");
 const isAuth = require("../middlewares/auth");
+const csrfMiddleware = require("../middlewares/csrf");
 const { uploadLimiter } = require("../middlewares/rateLimiter");
+
+const DEFAULT_SUBJECTS = [
+  { name: "Deep Learning (IIT Madras)" },
+  { name: "Cloud Computing (IIT Kharagpur)" },
+  { name: "Data Science for Engineers" },
+  { name: "Programming in Java (IIT Kharagpur)" },
+  { name: "Joy of Computing using Python" }
+];
+
+const SAMPLE_NOTES = [
+  {
+    _id: "660000000000000000000001",
+    title: "Deep Neural Networks: Backpropagation & Optimization Math",
+    description: "Comprehensive handwritten summary covering Gradient Descent variants (SGD, Adam, RMSProp) and activation functions with derivations.",
+    subject: "Deep Learning (IIT Madras)",
+    user: "Aarav Sharma",
+    email: "student@sample.edu",
+    fileName: "DNN_Backprop_Optimization_Guide.pdf",
+    fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+    status: "approved",
+    viewsCount: 128,
+    createdAt: new Date("2026-10-15T10:00:00Z")
+  },
+  {
+    _id: "660000000000000000000002",
+    title: "Cloud Virtualization, Hypervisors & Container Orchestration",
+    description: "Detailed notes on Type-1 vs Type-2 hypervisors, Docker container architecture, Kubernetes Pods, and AWS EC2 virtualization primitives.",
+    subject: "Cloud Computing (IIT Kharagpur)",
+    user: "Priya Nair",
+    email: "priya@sample.edu",
+    fileName: "Cloud_Virtualization_K8s_Notes.pdf",
+    fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+    status: "approved",
+    viewsCount: 94,
+    createdAt: new Date("2026-10-18T10:00:00Z")
+  },
+  {
+    _id: "660000000000000000000003",
+    title: "Probability Distributions, Hypothesis Testing & ANOVA Formula Sheet",
+    description: "Quick revision formula sheet for Normal, Binomial, Poisson distributions, p-value calculations, and Chi-Square test statistics.",
+    subject: "Data Science for Engineers",
+    user: "Rohan Verma",
+    email: "rohan@sample.edu",
+    fileName: "DataScience_Probability_ANOVA_Sheet.pdf",
+    fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
+    status: "approved",
+    viewsCount: 152,
+    createdAt: new Date("2026-10-20T10:00:00Z")
+  }
+];
 
 // Validate MongoDB ObjectId params across all student routes
 router.param("id", (req, res, next, id) => {
@@ -170,13 +221,7 @@ router.get("/dashboard", asyncHandler(async (req, res) => {
 
   if (isDemo) {
     if (displaySubjects.length === 0) {
-      displaySubjects = [
-        { name: "Deep Learning (IIT Madras)" },
-        { name: "Cloud Computing (IIT Kharagpur)" },
-        { name: "Data Science for Engineers" },
-        { name: "Programming in Java (IIT Kharagpur)" },
-        { name: "Joy of Computing using Python" }
-      ];
+      displaySubjects = DEFAULT_SUBJECTS;
     }
     if (!displayCourse) {
       displayCourse = displaySubjects[0].name;
@@ -230,12 +275,23 @@ router.get("/dashboard", asyncHandler(async (req, res) => {
 
 /* ================= PUBLIC PROJECT OVERVIEW ================= */
 router.get("/overview", asyncHandler(async (req, res) => {
-  const [coursesCount, notesCount, answersCount, visitorsCount] = await Promise.all([
-    Subject.countDocuments(),
-    Note.countDocuments({ status: "approved" }),
-    Answer.countDocuments(),
-    VisitorLog.countDocuments()
-  ]);
+  let coursesCount = 0;
+  let notesCount = 0;
+  let answersCount = 0;
+  let visitorsCount = 0;
+
+  if (mongoose.connection.readyState === 1) {
+    try {
+      [coursesCount, notesCount, answersCount, visitorsCount] = await Promise.all([
+        Subject.countDocuments(),
+        Note.countDocuments({ status: "approved" }),
+        Answer.countDocuments(),
+        VisitorLog.countDocuments()
+      ]);
+    } catch (err) {
+      console.warn("Overview DB query fallback:", err.message);
+    }
+  }
 
   res.render("overview", {
     stats: {
@@ -275,13 +331,7 @@ router.get("/study-material", asyncHandler(async (req, res) => {
   }
 
   if (subjects.length === 0) {
-    subjects = [
-      { name: "Deep Learning (IIT Madras)" },
-      { name: "Cloud Computing (IIT Kharagpur)" },
-      { name: "Data Science for Engineers" },
-      { name: "Programming in Java (IIT Kharagpur)" },
-      { name: "Joy of Computing using Python" }
-    ];
+    subjects = DEFAULT_SUBJECTS;
   }
 
   res.render("study", { subject, subjects, materials });
@@ -294,23 +344,36 @@ router.get("/study-view", asyncHandler(async (req, res) => {
   if (!subject) {
     return res.status(400).send("Subject is required");
   }
-  const material = await WeekMaterial.findOne({
-    subject,
-    week,
-    type: "material"
-  });
 
-  if (!material) {
-    return res.render("student/pdf-view", { material: null, week });
+  let material = null;
+  if (mongoose.connection.readyState === 1) {
+    try {
+      material = await WeekMaterial.findOne({
+        subject,
+        week,
+        type: "material"
+      }).lean();
+    } catch (err) {
+      console.warn("Study view DB query fallback:", err.message);
+    }
   }
 
-  // ✅ DIRECT URL USE (FIXED)
-  const secureUrl = material.fileUrl;
+  if (!material) {
+    return res.render("student/pdf-view", {
+      material: null,
+      secureUrl: "",
+      week: week || 1,
+      subject,
+      type: "material"
+    });
+  }
 
   res.render("student/pdf-view", {
     material,
-    secureUrl,
-    week
+    secureUrl: material.fileUrl,
+    week: week || 1,
+    subject,
+    type: "material"
   });
 }));
 
@@ -327,33 +390,43 @@ router.get("/pdf/:type/:week", asyncHandler(async (req, res) => {
   }
 
   const materialType = MATERIAL_TYPES[type];
+  let material = null;
 
-  const material = await WeekMaterial.findOne({
-    subject,
-    week: Number(week),
-    type: materialType
-  });
-
-  if (!material) {
-    return res.status(404).send("PDF not found");
+  if (mongoose.connection.readyState === 1) {
+    try {
+      material = await WeekMaterial.findOne({
+        subject,
+        week: Number(week),
+        type: materialType
+      }).lean();
+    } catch (err) {
+      console.warn("PDF route DB query fallback:", err.message);
+    }
   }
 
-  const secureUrl = material.fileUrl;
+  if (!material) {
+    return res.status(404).render("student/pdf-view", {
+      material: null,
+      secureUrl: "",
+      week,
+      subject,
+      type: materialType
+    });
+  }
 
   res.render("student/pdf-view", {
     material,
-    secureUrl,
+    secureUrl: material.fileUrl,
     week,
     subject,
     type: material.type
   });
 }));
 
-/* ================= SINGLE ANSWER SUBMIT ================= */
-router.get("/submit", asyncHandler(async (req, res) => {
-  const subjects = await Subject.find().sort({ name: 1 });
-  res.render("student/submit", { subjects });
-}));
+/* ================= SINGLE ANSWER SUBMIT (REDIRECT TO BULK) ================= */
+router.get("/submit", (req, res) => {
+  res.redirect("/submit-bulk");
+});
 
 router.post("/submit", asyncHandler(async (req, res) => {
   const { course, week, question, option } = req.body;
@@ -376,19 +449,31 @@ router.post("/submit", asyncHandler(async (req, res) => {
 
 /* ================= BULK ANSWER SUBMIT ================= */
 router.get("/submit-bulk", asyncHandler(async (req, res) => {
-  const subjects = await Subject.find().sort({ name: 1 });
+  const isDbReady = mongoose.connection.readyState === 1;
+  let subjects = [];
   const { course = "", week = 1 } = req.query;
-  const selectedWeek = Number(week);
+  const selectedWeek = Number(week) || 1;
 
   let existingAnswers = [];
 
-  if (course) {
-    const userEmail = req.user ? req.user.email : "guest@student.portal";
-    existingAnswers = await Answer.find({
-      email: userEmail,
-      course,
-      week: selectedWeek
-    }).sort({ question: 1 });
+  if (isDbReady) {
+    try {
+      subjects = await Subject.find().sort({ name: 1 }).lean();
+      if (course) {
+        const userEmail = req.user ? req.user.email : "guest@student.portal";
+        existingAnswers = await Answer.find({
+          email: userEmail,
+          course,
+          week: selectedWeek
+        }).sort({ question: 1 }).lean();
+      }
+    } catch (err) {
+      console.warn("Submit-bulk DB query fallback:", err.message);
+    }
+  }
+
+  if (subjects.length === 0) {
+    subjects = DEFAULT_SUBJECTS;
   }
 
   res.render("student/submitBulk", {
@@ -478,53 +563,10 @@ router.get("/notes", asyncHandler(async (req, res) => {
 
   // Graceful fallback sample notes for cold-start / preview
   if (subjects.length === 0) {
-    subjects = [
-      { name: "Deep Learning (IIT Madras)" },
-      { name: "Cloud Computing (IIT Kharagpur)" },
-      { name: "Data Science for Engineers" },
-      { name: "Programming in Java (IIT Kharagpur)" },
-      { name: "Joy of Computing using Python" }
-    ];
+    subjects = DEFAULT_SUBJECTS;
   }
-  if (notes.length === 0) {
-    notes = [
-      {
-        _id: "660000000000000000000001",
-        title: "Deep Neural Networks: Backpropagation & Optimization Math",
-        description: "Comprehensive handwritten summary covering Gradient Descent variants (SGD, Adam, RMSProp) and activation functions with derivations.",
-        subject: "Deep Learning (IIT Madras)",
-        user: "Aarav Sharma",
-        email: "student@sample.edu",
-        fileName: "DNN_Backprop_Optimization_Guide.pdf",
-        fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-        status: "approved",
-        createdAt: new Date()
-      },
-      {
-        _id: "660000000000000000000002",
-        title: "Cloud Virtualization, Hypervisors & Container Orchestration",
-        description: "Detailed notes on Type-1 vs Type-2 hypervisors, Docker container architecture, Kubernetes Pods, and AWS EC2 virtualization primitives.",
-        subject: "Cloud Computing (IIT Kharagpur)",
-        user: "Priya Nair",
-        email: "priya@sample.edu",
-        fileName: "Cloud_Virtualization_K8s_Notes.pdf",
-        fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-        status: "approved",
-        createdAt: new Date()
-      },
-      {
-        _id: "660000000000000000000003",
-        title: "Probability Distributions, Hypothesis Testing & ANOVA Formula Sheet",
-        description: "Quick revision formula sheet for Normal, Binomial, Poisson distributions, p-value calculations, and Chi-Square test statistics.",
-        subject: "Data Science for Engineers",
-        user: "Rohan Verma",
-        email: "rohan@sample.edu",
-        fileName: "DataScience_Probability_ANOVA_Sheet.pdf",
-        fileUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-        status: "approved",
-        createdAt: new Date()
-      }
-    ];
+  if (notes.length === 0 && (!isDbReady || !subject)) {
+    notes = subject ? SAMPLE_NOTES.filter(n => n.subject === subject) : SAMPLE_NOTES;
   }
 
   res.render("student/notes", {
@@ -537,12 +579,24 @@ router.get("/notes", asyncHandler(async (req, res) => {
 
 // Render Upload note page
 router.get("/upload", asyncHandler(async (req, res) => {
-  const subjects = await Subject.find().sort({ name: 1 }).lean();
+  let subjects = [];
+  if (mongoose.connection.readyState === 1) {
+    try {
+      subjects = await Subject.find().sort({ name: 1 }).lean();
+    } catch (err) {
+      console.warn("Upload GET DB fallback:", err.message);
+    }
+  }
+  if (subjects.length === 0) subjects = DEFAULT_SUBJECTS;
   res.render("student/upload", { subjects });
 }));
 
 // Handle note upload (file/text)
-router.post("/upload", uploadLimiter, handleUpload, asyncHandler(async (req, res) => {
+router.post("/upload", uploadLimiter, handleUpload, csrfMiddleware.verifyToken, asyncHandler(async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    req.flash("error", "Database is currently unavailable in preview mode. Please configure MONGO_URI to save uploads.");
+    return res.redirect("/upload");
+  }
   const { title, description, subject } = req.body;
 
   if (!title || !subject) {
@@ -617,7 +671,7 @@ router.post("/notes/favorite/:id", asyncHandler(async (req, res) => {
 
 // Favorite Notes list
 router.get("/favorites", asyncHandler(async (req, res) => {
-  if (!req.user) {
+  if (!req.user || mongoose.connection.readyState !== 1) {
     return res.render("student/favorites", { notes: [] });
   }
   const notes = await Note.find({ email: req.user.email, isFavorite: true }).sort({ createdAt: -1 }).lean();
@@ -626,7 +680,7 @@ router.get("/favorites", asyncHandler(async (req, res) => {
 
 // Recent Activity
 router.get("/recent", asyncHandler(async (req, res) => {
-  if (!req.user) {
+  if (!req.user || mongoose.connection.readyState !== 1) {
     return res.render("student/recent", { notes: [] });
   }
   const notes = await Note.find({ email: req.user.email }).sort({ lastAccessed: -1 }).limit(12).lean();
@@ -637,39 +691,77 @@ router.get("/recent", asyncHandler(async (req, res) => {
 router.get("/search", asyncHandler(async (req, res) => {
   const { query = "" } = req.query;
   let notes = [];
-  if (query.trim()) {
-    const safeQuery = escapeRegex(query.trim());
-    const statusQuery = {};
-    if (!req.user) {
-      statusQuery.status = "approved";
-    } else if (req.user.role !== "admin") {
-      statusQuery.$or = [
-        { status: "approved" },
-        { email: req.user.email }
-      ];
-    }
+  const trimmed = query.trim();
 
-    notes = await Note.find({
-      $and: [
-        statusQuery,
-        {
-          $or: [
-            { title: { $regex: safeQuery, $options: "i" } },
-            { description: { $regex: safeQuery, $options: "i" } },
-            { subject: { $regex: safeQuery, $options: "i" } }
-          ]
+  if (trimmed) {
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const safeQuery = escapeRegex(trimmed);
+        const statusQuery = {};
+        if (!req.user) {
+          statusQuery.status = "approved";
+        } else if (req.user.role !== "admin") {
+          statusQuery.$or = [
+            { status: "approved" },
+            { email: req.user.email }
+          ];
         }
-      ]
-    }).sort({ createdAt: -1 }).lean();
+
+        notes = await Note.find({
+          $and: [
+            statusQuery,
+            {
+              $or: [
+                { title: { $regex: safeQuery, $options: "i" } },
+                { description: { $regex: safeQuery, $options: "i" } },
+                { subject: { $regex: safeQuery, $options: "i" } }
+              ]
+            }
+          ]
+        }).sort({ createdAt: -1 }).lean();
+      } catch (err) {
+        console.warn("Search DB fallback:", err.message);
+      }
+    } else {
+      const term = trimmed.toLowerCase();
+      notes = SAMPLE_NOTES.filter(n =>
+        n.title.toLowerCase().includes(term) ||
+        n.description.toLowerCase().includes(term) ||
+        n.subject.toLowerCase().includes(term)
+      );
+    }
   }
   res.render("student/search", { notes, query });
 }));
 
 // View Single Note (tracks access / downloads / views)
 router.get("/notes/view/:id", asyncHandler(async (req, res) => {
-  const note = await Note.findById(req.params.id);
+  let note = null;
+  const isDbReady = mongoose.connection.readyState === 1;
+
+  if (isDbReady) {
+    try {
+      note = await Note.findById(req.params.id);
+    } catch (err) {
+      console.warn("Note view DB fallback:", err.message);
+    }
+  }
+
   if (!note) {
-    return res.status(404).render("404");
+    const sample = SAMPLE_NOTES.find(n => n._id === req.params.id);
+    if (!sample) {
+      return res.status(404).render("404");
+    }
+    if (sample.fileUrl && sample.fileUrl.toLowerCase().endsWith(".pdf")) {
+      return res.render("student/pdf-view", {
+        material: sample,
+        secureUrl: sample.fileUrl,
+        week: "Study Note",
+        subject: sample.subject,
+        type: "Note"
+      });
+    }
+    return res.render("student/note-view", { note: sample });
   }
 
   // Authorization Check: prevent guests/other students from viewing pending/rejected notes
@@ -780,8 +872,24 @@ router.post("/notes/delete/:id", asyncHandler(async (req, res) => {
 
 // Download Student Note
 router.get("/notes/download/:id", asyncHandler(async (req, res) => {
-  const note = await Note.findById(req.params.id);
-  if (!note || !note.fileUrl) {
+  let note = null;
+  if (mongoose.connection.readyState === 1) {
+    try {
+      note = await Note.findById(req.params.id);
+    } catch (err) {
+      console.warn("Note download DB fallback:", err.message);
+    }
+  }
+
+  if (!note) {
+    const sample = SAMPLE_NOTES.find(n => n._id === req.params.id);
+    if (sample && sample.fileUrl) {
+      return res.redirect(sample.fileUrl);
+    }
+    return res.status(404).send("File not found");
+  }
+
+  if (!note.fileUrl) {
     return res.status(404).send("File not found");
   }
 
@@ -794,41 +902,50 @@ router.get("/notes/download/:id", asyncHandler(async (req, res) => {
     }
   }
 
-  await ActivityLog.create({
-    userId: req.user ? req.user._id : null,
-    email: req.user ? req.user.email : "guest",
-    userName: req.user ? req.user.name : "Guest",
-    activityType: "download",
-    itemType: "Note",
-    itemId: note._id,
-    title: note.title,
-    fileName: note.fileName || "attachment",
-    subject: note.subject,
-    timestamp: new Date()
-  });
+  if (mongoose.connection.readyState === 1) {
+    try {
+      await ActivityLog.create({
+        userId: req.user ? req.user._id : null,
+        email: req.user ? req.user.email : "guest",
+        userName: req.user ? req.user.name : "Guest",
+        activityType: "download",
+        itemType: "Note",
+        itemId: note._id,
+        title: note.title,
+        fileName: note.fileName || "attachment",
+        subject: note.subject,
+        timestamp: new Date()
+      });
+    } catch (err) {}
+  }
 
   res.redirect(note.fileUrl);
 }));
 
 // Download WeekMaterial (Admin PDF)
 router.get("/materials/download/:id", asyncHandler(async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(404).send("File not found");
+  }
   const material = await WeekMaterial.findById(req.params.id);
   if (!material || !material.fileUrl) {
     return res.status(404).send("File not found");
   }
 
-  await ActivityLog.create({
-    userId: req.user ? req.user._id : null,
-    email: req.user ? req.user.email : "guest",
-    userName: req.user ? req.user.name : "Guest",
-    activityType: "download",
-    itemType: "WeekMaterial",
-    itemId: material._id,
-    title: `Week ${material.week} ${material.type === "assignment" ? "Assignment" : "Study Material"}`,
-    fileName: material.fileName || `${material.subject}-week${material.week}-${material.type}.pdf`,
-    subject: material.subject,
-    timestamp: new Date()
-  });
+  try {
+    await ActivityLog.create({
+      userId: req.user ? req.user._id : null,
+      email: req.user ? req.user.email : "guest",
+      userName: req.user ? req.user.name : "Guest",
+      activityType: "download",
+      itemType: "WeekMaterial",
+      itemId: material._id,
+      title: `Week ${material.week} ${material.type === "assignment" ? "Assignment" : "Study Material"}`,
+      fileName: material.fileName || `${material.subject}-week${material.week}-${material.type}.pdf`,
+      subject: material.subject,
+      timestamp: new Date()
+    });
+  } catch (err) {}
 
   res.redirect(material.fileUrl);
 }));

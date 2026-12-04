@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const VisitorLog = require("../models/VisitorLog");
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const { pingLimiter } = require("../middlewares/rateLimiter");
 
 function hashIP(ip) {
@@ -23,6 +24,9 @@ function extractIP(req) {
 }
 
 const handlePing = async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(200).json({ success: true });
+  }
   try {
     const body = req.body || {};
 

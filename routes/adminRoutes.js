@@ -16,6 +16,7 @@ const Note = require("../models/Note");
 const ActivityLog = require("../models/ActivityLog");
 
 const isAdmin = require("../middlewares/isAdmin");
+const csrfMiddleware = require("../middlewares/csrf");
 const asyncHandler = require("../utils/asyncHandler");
 const exportExcel = require("../utils/exportExcel");
 
@@ -453,6 +454,7 @@ router.post(
   "/admin/materials",
   isAdmin,
   handleAdminUpload,
+  csrfMiddleware.verifyToken,
   asyncHandler(async (req, res) => {
     const { subject, week, type } = req.body;
 
@@ -654,6 +656,36 @@ router.get(
   asyncHandler(async (req, res) => {
     const users = await User.find().lean();
     res.render("admin/users", { users });
+  })
+);
+
+router.get(
+  "/admin/export/users",
+  isAdmin,
+  asyncHandler(async (req, res) => {
+    const users = await User.find().sort({ date: -1 }).lean();
+
+    const rows = users.map((u, i) => ({
+      sn: i + 1,
+      name: u.name || "Student",
+      email: u.email || "",
+      role: u.role || "student",
+      streak: u.streak || 0,
+      joinedAt: u.date ? new Date(u.date).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "",
+      lastActive: u.lastActive ? new Date(u.lastActive).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : ""
+    }));
+
+    const columns = [
+      { header: "S.N.", key: "sn", width: 8 },
+      { header: "Name", key: "name", width: 24 },
+      { header: "Email", key: "email", width: 30 },
+      { header: "Role", key: "role", width: 12 },
+      { header: "Streak (Days)", key: "streak", width: 14 },
+      { header: "Joined Date (IST)", key: "joinedAt", width: 22 },
+      { header: "Last Active (IST)", key: "lastActive", width: 22 }
+    ];
+
+    await exportExcel(res, "Registered Users", columns, rows, "users_registry.xlsx");
   })
 );
 

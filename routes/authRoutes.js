@@ -3,6 +3,7 @@ const passport = require("passport");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const { authLimiter } = require("../middlewares/rateLimiter");
 
@@ -128,14 +129,27 @@ router.post("/login", authLimiter, async (req, res) => {
   }
 });
 
-router.get(
-  "/google",
-  passport.authenticate("google", { scope: ["profile", "email"] })
+const isGoogleConfigured = Boolean(
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
 );
+
+router.get("/google", (req, res, next) => {
+  if (!isGoogleConfigured) {
+    req.flash("error", "Google OAuth is not configured on this deployment. Try One-Click Demo or Email Login.");
+    return res.redirect("/auth/login");
+  }
+  return passport.authenticate("google", { scope: ["profile", "email"] })(req, res, next);
+});
 
 router.get(
   "/google/callback",
-  passport.authenticate("google", { failureRedirect: "/auth/login" }),
+  (req, res, next) => {
+    if (!isGoogleConfigured) {
+      req.flash("error", "Google OAuth is not configured.");
+      return res.redirect("/auth/login");
+    }
+    return passport.authenticate("google", { failureRedirect: "/auth/login" })(req, res, next);
+  },
   (req, res) => {
     req.session.user = req.user;
 
@@ -166,6 +180,14 @@ router.get(["/demo", "/demo/:role"], async (req, res) => {
     const isAdmin = role === "admin";
     const demoEmail = isAdmin ? "demo.admin@nptelhelper.com" : "demo.student@nptelhelper.com";
     const demoName = isAdmin ? "Demo Administrator" : "Demo Student";
+
+    if (mongoose.connection.readyState !== 1) {
+      req.flash(
+        "success",
+        "Database preview mode: launched Demo Showcase Dashboard!"
+      );
+      return res.redirect("/dashboard?demo=true");
+    }
 
     let user = await User.findOne({ email: demoEmail });
     if (!user) {

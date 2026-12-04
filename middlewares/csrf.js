@@ -1,9 +1,49 @@
 const crypto = require("crypto");
 
+function verifyCsrfToken(req, res, next) {
+  if (!req.session) {
+    return next();
+  }
+
+  const submittedToken =
+    (req.body && req.body._csrf) ||
+    req.headers["x-csrf-token"] ||
+    req.headers["csrf-token"] ||
+    req.headers["x-xsrf-token"];
+
+  if (
+    !submittedToken ||
+    typeof submittedToken !== "string" ||
+    !req.session.csrfToken ||
+    submittedToken.length !== req.session.csrfToken.length
+  ) {
+    console.warn(`[Security] CSRF Validation Failed for ${req.method} ${req.originalUrl} from IP ${req.ip}`);
+    if (req.flash) {
+      req.flash("error", "Security validation failed: Invalid or expired session form token. Please try again.");
+    }
+    return res.status(403).render("404");
+  }
+
+  const isValid = crypto.timingSafeEqual(
+    Buffer.from(submittedToken, "utf8"),
+    Buffer.from(req.session.csrfToken, "utf8")
+  );
+
+  if (!isValid) {
+    console.warn(`[Security] CSRF Token Mismatch for ${req.method} ${req.originalUrl}`);
+    if (req.flash) {
+      req.flash("error", "Security validation failed: Form token mismatch. Please refresh and try again.");
+    }
+    return res.status(403).render("404");
+  }
+
+  next();
+}
+
 /**
  * Robust Zero-Dependency Session-Bound CSRF Protection Middleware
  */
-module.exports = function csrfMiddleware(req, res, next) {
+function csrfMiddleware(req, res, next) {
   // 1. Ensure user has an active session CSRF secret token
   if (!req.session) {
     return next();
@@ -33,39 +73,19 @@ module.exports = function csrfMiddleware(req, res, next) {
     return next();
   }
 
-  // Extract submitted CSRF token from body or headers
-  const submittedToken =
-    (req.body && req.body._csrf) ||
-    req.headers["x-csrf-token"] ||
-    req.headers["csrf-token"] ||
-    req.headers["x-xsrf-token"];
+  // Multipart upload routes run multer first before req.body._csrf is populated,
+  // and verify CSRF immediately after multer parses the form fields.
+  const contentType = String(req.headers["content-type"] || "").toLowerCase();
+  const isMultipartUploadRoute =
+    contentType.startsWith("multipart/form-data") &&
+    (req.path === "/upload" || req.path === "/admin/materials");
 
-  // Timing-safe comparison to prevent timing attacks
-  if (
-    !submittedToken ||
-    typeof submittedToken !== "string" ||
-    submittedToken.length !== req.session.csrfToken.length
-  ) {
-    console.warn(`[Security] CSRF Validation Failed for ${req.method} ${req.originalUrl} from IP ${req.ip}`);
-    if (req.flash) {
-      req.flash("error", "Security validation failed: Invalid or expired session form token. Please try again.");
-    }
-    return res.status(403).render("404");
+  if (isMultipartUploadRoute) {
+    return next();
   }
 
-  const isValid = crypto.timingSafeEqual(
-    Buffer.from(submittedToken, "utf8"),
-    Buffer.from(req.session.csrfToken, "utf8")
-  );
+  return verifyCsrfToken(req, res, next);
+}
 
-  if (!isValid) {
-    console.warn(`[Security] CSRF Token Mismatch for ${req.method} ${req.originalUrl}`);
-    if (req.flash) {
-      req.flash("error", "Security validation failed: Form token mismatch. Please refresh and try again.");
-    }
-    return res.status(403).render("404");
-  }
-
-  next();
-};
-
+csrfMiddleware.verifyToken = verifyCsrfToken;
+module.exports = csrfMiddleware;

@@ -118,6 +118,86 @@
 
   </div>
 
+  <!-- Weekly Assignment Answer Key & Study Guide Lookup -->
+  <div class="card" style="margin-bottom: 30px; padding: 26px;">
+    <div class="card-header-flex" style="margin-bottom: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+      <div>
+        <h3 style="margin-bottom: 4px;"><i class="fa-solid fa-check-double" style="color: var(--accent-cyan); margin-right: 6px;"></i> Weekly Assignment Solutions</h3>
+        <p class="muted-text" style="margin: 0;">Select a course and week to view verified MCQ answer keys and official study guides.</p>
+      </div>
+      <% if (course && week) { %>
+        <span class="badge badge-cyan">
+          <i class="fa-solid fa-calendar-week"></i> <%= course %> • Week <%= week %>
+        </span>
+      <% } %>
+    </div>
+
+    <form action="/dashboard" method="GET" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end; margin-bottom: 22px;">
+      <% if (typeof isDemo !== 'undefined' && isDemo) { %>
+        <input type="hidden" name="demo" value="true" />
+      <% } %>
+      <div class="form-group" style="margin: 0;">
+        <label class="form-label">Course Subject</label>
+        <select name="course" class="select" required>
+          <option value="">-- Choose Course --</option>
+          <% subjects.forEach(s => { %>
+            <option value="<%= s.name %>" <%= course === s.name ? "selected" : "" %>><%= s.name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="form-group" style="margin: 0;">
+        <label class="form-label">Assignment Week</label>
+        <select name="week" class="select" required>
+          <option value="">-- Select Week --</option>
+          <% for (let w = 1; w <= 12; w++) { %>
+            <option value="<%= w %>" <%= Number(week) === w ? "selected" : "" %>>Week <%= w %></option>
+          <% } %>
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-submit" style="width: 100%;" data-pulse-click="lookup_assignment_answers" data-pulse-label="View Solutions">
+          <i class="fa-solid fa-bolt"></i> View Solutions
+        </button>
+      </div>
+    </form>
+
+    <% if (typeof answers !== 'undefined' && answers && answers.length > 0) { %>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px;">
+        <% answers.forEach(a => { %>
+          <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-tertiary); display: block;">Question</span>
+              <strong style="font-size: 1.15rem; color: #fff;">Q<%= a.question %></strong>
+            </div>
+            <span class="mcq-badge"><%= a.option %></span>
+          </div>
+        <% }) %>
+      </div>
+
+      <% if (typeof material !== 'undefined' && material && material.fileUrl) { %>
+        <div style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.25); border-radius: 12px; padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <i class="fa-solid fa-file-pdf" style="color: #f43f5e; font-size: 1.4rem;"></i>
+            <div>
+              <strong style="color: #fff; font-size: 0.95rem; display: block;"><%= material.fileName || `Week ${week} Official Study Guide.pdf` %></strong>
+              <span class="muted-text" style="font-size: 0.8rem;">Official Reference Study Guide & Lecture Summary</span>
+            </div>
+          </div>
+          <a href="<%= material.fileUrl %>" target="_blank" class="btn btn-download btn-sm" data-pulse-click="download_study_guide" data-pulse-label="Open Study Guide PDF">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Open PDF Guide
+          </a>
+        </div>
+      <% } %>
+    <% } else if (course && week) { %>
+      <div class="empty-state-small" style="padding: 24px; text-align: center; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px dashed rgba(255,255,255,0.1);">
+        <p class="muted-text" style="margin-bottom: 10px;">No answers submitted yet for <strong><%= course %> (Week <%= week %>)</strong>.</p>
+        <a href="/submit-bulk?course=<%= encodeURIComponent(course) %>&week=<%= week %>" class="btn btn-secondary btn-sm">
+          <i class="fa-solid fa-plus"></i> Contribute Answer Key
+        </a>
+      </div>
+    <% } %>
+  </div>
+
   <!-- Browse by Subject Section -->
   <div class="card" style="margin-bottom: 30px;">
     <div class="card-header-flex" style="margin-bottom: 20px;">

@@ -148,11 +148,13 @@
 <!-- SOCKET.IO LIVE COUNTER -->
 <script src="/socket.io/socket.io.js"></script>
 <script>
-  const socket = io();
-  socket.on("liveUsers", function(count){
-    const el = document.getElementById("liveUsers");
-    if (el) el.innerText = count;
-  });
+  if (typeof io !== "undefined") {
+    const socket = io();
+    socket.on("liveUsers", function(count){
+      const el = document.getElementById("liveUsers");
+      if (el) el.innerText = count;
+    });
+  }
 </script>
 
 <%- include("../partials/footer") %>

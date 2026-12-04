@@ -1,43 +1,54 @@
 <%- include("../partials/header") %>
 
+<%
+  const safeSubject = typeof subject !== 'undefined' && subject ? subject : '';
+  const safeType = typeof type !== 'undefined' && type ? type : 'material';
+  const isNoteView = safeType === 'Note';
+  const backUrl = isNoteView ? '/notes' : `/study-material?subject=${encodeURIComponent(safeSubject)}`;
+  const backLabel = isNoteView ? 'Back to Notes Hub' : 'Back to Courses';
+  const badgeLabel = isNoteView ? 'Study Note' : (safeType === 'assignment' ? 'Assignment Solution' : 'Study Material');
+%>
+
 <div class="dashboard">
 
   <!-- PDF Viewer Header Toolbar -->
   <div class="card pdf-toolbar-card">
     <div class="pdf-toolbar-left">
-      <a href="/study-material?subject=<%= encodeURIComponent(subject) %>" class="btn btn-secondary btn-sm">
-        <i class="fa-solid fa-arrow-left"></i> Back to Courses
+      <a href="<%= backUrl %>" class="btn btn-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left"></i> <%= backLabel %>
       </a>
       <div class="pdf-title-group">
         <h2>
-          <i class="fa-solid fa-file-pdf text-rose"></i> Week <%= week %> 
-          <span class="badge badge-cyan"><%= type === "assignment" ? "Assignment Solution" : "Study Material" %></span>
+          <i class="fa-solid fa-file-pdf text-rose"></i> <%= isNoteView ? (material ? material.title : 'Study Note') : `Week ${week}` %> 
+          <span class="badge badge-cyan"><%= badgeLabel %></span>
         </h2>
-        <% if (subject) { %>
-          <span class="muted-text" style="font-size: 0.85rem;"><i class="fa-solid fa-book-bookmark"></i> <%= subject %></span>
+        <% if (safeSubject) { %>
+          <span class="muted-text" style="font-size: 0.85rem;"><i class="fa-solid fa-book-bookmark"></i> <%= safeSubject %></span>
         <% } %>
       </div>
     </div>
 
-    <div class="pdf-toolbar-right">
-      <!-- PREVIOUS -->
-      <% if(Number(week) > 1) { %>
-        <a 
-          href="/pdf/<%= type === 'assignment' ? 'assi' : 'study' %>/<%= Number(week) - 1 %>?subject=<%= encodeURIComponent(subject) %>" 
-          class="btn btn-secondary btn-sm" title="Previous Week">
-          <i class="fa-solid fa-chevron-left"></i> Prev
-        </a>
-      <% } %>
+    <% if (!isNoteView && !isNaN(Number(week))) { %>
+      <div class="pdf-toolbar-right">
+        <!-- PREVIOUS -->
+        <% if(Number(week) > 1) { %>
+          <a 
+            href="/pdf/<%= safeType === 'assignment' ? 'assi' : 'study' %>/<%= Number(week) - 1 %>?subject=<%= encodeURIComponent(safeSubject) %>" 
+            class="btn btn-secondary btn-sm" title="Previous Week">
+            <i class="fa-solid fa-chevron-left"></i> Prev
+          </a>
+        <% } %>
 
-      <!-- NEXT -->
-      <% if(Number(week) < 12) { %>
-        <a 
-          href="/pdf/<%= type === 'assignment' ? 'assi' : 'study' %>/<%= Number(week) + 1 %>?subject=<%= encodeURIComponent(subject) %>" 
-          class="btn btn-secondary btn-sm" title="Next Week">
-          Next <i class="fa-solid fa-chevron-right"></i>
-        </a>
-      <% } %>
-    </div>
+        <!-- NEXT -->
+        <% if(Number(week) < 12) { %>
+          <a 
+            href="/pdf/<%= safeType === 'assignment' ? 'assi' : 'study' %>/<%= Number(week) + 1 %>?subject=<%= encodeURIComponent(safeSubject) %>" 
+            class="btn btn-secondary btn-sm" title="Next Week">
+            Next <i class="fa-solid fa-chevron-right"></i>
+          </a>
+        <% } %>
+      </div>
+    <% } %>
   </div>
 
   <!-- PDF Content Container -->
@@ -48,7 +59,7 @@
       <h3>No Document Available</h3>
       <p class="muted-text" style="margin-bottom: 20px;">The PDF solution for Week <%= week %> has not been uploaded yet for this subject.</p>
 
-      <a href="/study-material?subject=<%= encodeURIComponent(subject) %>" class="btn btn-submit">
+      <a href="<%= backUrl %>" class="btn btn-submit">
         <i class="fa-solid fa-folder-open"></i> Browse Other Weeks
       </a>
     </div>
