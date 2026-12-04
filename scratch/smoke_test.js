@@ -1,46 +1,34 @@
-const { EventEmitter } = require("events");
+const http = require("http");
 const { PassThrough } = require("stream");
 const app = require("../app");
 
 function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
   return new Promise((resolve) => {
-    const req = new PassThrough();
+    const req = new http.IncomingMessage(new PassThrough());
     req.url = urlPath;
     req.originalUrl = urlPath;
     req.method = method;
     req.headers = { host: "studifyo.vercel.app", "user-agent": "AuditBot/1.0", ...headers };
     req.connection = { remoteAddress: "127.0.0.1" };
-    req.socket = { remoteAddress: "127.0.0.1" };
 
+    const res = new http.ServerResponse(req);
     const chunks = [];
-    const res = new EventEmitter();
-    res.statusCode = 200;
-    res._headers = {};
-    res.locals = {};
-    res.setHeader = (k, v) => { res._headers[k.toLowerCase()] = v; };
-    res.getHeader = (k) => res._headers[k.toLowerCase()];
-    res.getHeaders = () => res._headers;
-    res.removeHeader = (k) => { delete res._headers[k.toLowerCase()]; };
-    res.hasHeader = (k) => k.toLowerCase() in res._headers;
-    res.writeHead = (code, hdrs) => {
-      res.statusCode = code;
-      if (hdrs) for (const [k, v] of Object.entries(hdrs)) res.setHeader(k, v);
-      return res;
-    };
-    res.write = (chunk) => {
-      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    const origWrite = res.write.bind(res);
+    const origEnd = res.end.bind(res);
+
+    res.write = (chunk, enc, cb) => {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       return true;
     };
-    res.end = (chunk) => {
-      if (chunk) res.write(chunk);
-      res.finished = true;
-      res.headersSent = true;
+    res.end = (chunk, enc, cb) => {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       res.emit("finish");
       resolve({
         status: res.statusCode,
-        headers: res._headers,
+        headers: res.getHeaders(),
         body: Buffer.concat(chunks).toString("utf8")
       });
+      return res;
     };
 
     app(req, res);
@@ -126,7 +114,7 @@ function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
     "content-type": `multipart/form-data; boundary=${boundary}`,
     "content-length": Buffer.byteLength(badMultipart)
   }, badMultipart);
-  console.log("POST /upload multipart WITHOUT _csrf status:", badUpload.status);
+  console.log("POST /upload multipart WITHOUT _csrf status:", badUpload.status, badUpload.headers.location || "", "cookieLen:", cookieHeader.length);
   if (badUpload.status !== 403) failures++;
 
   // Test POST /upload multipart WITH CSRF -> must pass CSRF (302 redirect back to /upload in preview mode, NOT 403)
