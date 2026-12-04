@@ -13,14 +13,14 @@
         </div>
       </div>
       <div style="display: flex; gap: 10px;">
-        <a href="/dashboard" class="btn btn-secondary btn-sm" style="text-decoration: none;">
+        <a href="/dashboard" class="btn btn-secondary btn-sm" data-pulse-click="switch_live_db" data-pulse-label="Live Database" style="text-decoration: none;">
           <i class="fa-solid fa-database"></i> Live Database
         </a>
       </div>
     </div>
   <% } else { %>
     <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
-      <a href="/dashboard?demo=true" class="btn btn-secondary btn-sm" style="font-size: 0.82rem; text-decoration: none; border: 1px dashed rgba(0, 229, 255, 0.4); color: var(--accent-cyan);">
+      <a href="/dashboard?demo=true" class="btn btn-secondary btn-sm" data-pulse-demo="load_demo_sample_data" style="font-size: 0.82rem; text-decoration: none; border: 1px dashed rgba(0, 229, 255, 0.4); color: var(--accent-cyan);">
         <i class="fa-solid fa-wand-magic-sparkles"></i> Load Demo Sample Data
       </a>
     </div>
@@ -88,28 +88,28 @@
   <!-- Quick Action Cards Grid -->
   <div class="dashboard-actions" style="margin-bottom: 30px;">
 
-    <a href="/notes" class="dash-card">
+    <a href="/notes" class="dash-card" data-pulse-click="card_notes_hub" data-pulse-label="Dashboard Notes Hub">
       <div class="dash-card-icon"><i class="fa-solid fa-book-open"></i></div>
       <h3>Notes Hub</h3>
       <p>Browse, manage, and download peer study notes and summaries.</p>
       <div class="card-actions">Explore Notes <i class="fa-solid fa-arrow-right"></i></div>
     </a>
 
-    <a href="/upload" class="dash-card">
+    <a href="/upload" class="dash-card" data-pulse-click="card_upload_notes" data-pulse-label="Dashboard Upload Notes">
       <div class="dash-card-icon upload-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
       <h3>Upload Notes</h3>
       <p>Share your handwritten or typed lecture notes with peers.</p>
       <div class="card-actions">Upload Now <i class="fa-solid fa-arrow-right"></i></div>
     </a>
 
-    <a href="/study-material" class="dash-card">
+    <a href="/study-material" class="dash-card" data-pulse-click="card_weekly_assignments" data-pulse-label="Dashboard Weekly Assignments">
       <div class="dash-card-icon study-icon"><i class="fa-solid fa-folder-open"></i></div>
       <h3>Weekly Assignments</h3>
       <p>Access weekly course assignment questions & solution PDFs.</p>
       <div class="card-actions">Browse Materials <i class="fa-solid fa-arrow-right"></i></div>
     </a>
 
-    <a href="/favorites" class="dash-card">
+    <a href="/favorites" class="dash-card" data-pulse-click="card_bookmarked_notes" data-pulse-label="Dashboard Bookmarked Notes">
       <div class="dash-card-icon fav-icon"><i class="fa-solid fa-heart"></i></div>
       <h3>Bookmarked Notes</h3>
       <p>Quick access to your saved favorite notes and study guides.</p>
