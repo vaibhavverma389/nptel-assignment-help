@@ -7,6 +7,7 @@ function verifyCsrfToken(req, res, next) {
 
   const submittedToken =
     (req.body && req.body._csrf) ||
+    (req.query && req.query._csrf) ||
     req.headers["x-csrf-token"] ||
     req.headers["csrf-token"] ||
     req.headers["x-xsrf-token"];
@@ -70,17 +71,6 @@ function csrfMiddleware(req, res, next) {
     req.path.startsWith("/auth/google");
 
   if (isExcluded) {
-    return next();
-  }
-
-  // Multipart upload routes run multer first before req.body._csrf is populated,
-  // and verify CSRF immediately after multer parses the form fields.
-  const contentType = String(req.headers["content-type"] || "").toLowerCase();
-  const isMultipartUploadRoute =
-    contentType.startsWith("multipart/form-data") &&
-    (req.path === "/upload" || req.path === "/admin/materials");
-
-  if (isMultipartUploadRoute) {
     return next();
   }
 

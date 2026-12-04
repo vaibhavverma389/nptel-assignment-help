@@ -7,7 +7,7 @@
     <p class="muted-text">Contribute lecture notes, formulas, or summaries to help your peers excel.</p>
   </div>
 
-  <form method="post" action="/upload" enctype="multipart/form-data" class="card centered-card" style="max-width: 680px; margin: 0 auto 30px;">
+  <form method="post" action="/upload?_csrf=<%= csrfToken %>" enctype="multipart/form-data" class="card centered-card" style="max-width: 680px; margin: 0 auto 30px;">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
     <div class="form-column">
       
