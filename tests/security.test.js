@@ -20,17 +20,20 @@ const { getSafeReferrer, isSafeHttpsUrl, validateMagicBytes } = require("../util
 function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
   return new Promise((resolve) => {
     const sock = new PassThrough();
-    const req = new http.IncomingMessage(sock);
+    const req = new PassThrough();
     req.url = urlPath;
     req.originalUrl = urlPath;
     req.method = method;
+    req.httpVersionMajor = 1;
+    req.httpVersionMinor = 1;
     req.headers = {
       host: "studifyo.vercel.app",
       "user-agent": "SecurityTestSuite/1.0",
       ...(bodyStr !== null ? { "content-length": String(Buffer.byteLength(bodyStr)) } : {}),
       ...headers
     };
-    req.connection = { remoteAddress: "127.0.0.1" };
+    req.connection = sock;
+    req.socket = sock;
 
     const res = new http.ServerResponse(req);
     const chunks = [];
@@ -49,9 +52,10 @@ function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
     };
 
     if (bodyStr !== null) {
-      req.push(bodyStr);
+      req.end(bodyStr);
+    } else {
+      req.end();
     }
-    req.push(null);
     app(req, res);
   });
 }
