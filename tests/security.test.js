@@ -23,7 +23,12 @@ function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
     req.url = urlPath;
     req.originalUrl = urlPath;
     req.method = method;
-    req.headers = { host: "studifyo.vercel.app", "user-agent": "SecurityTestSuite/1.0", ...headers };
+    req.headers = {
+      host: "studifyo.vercel.app",
+      "user-agent": "SecurityTestSuite/1.0",
+      ...(bodyStr !== null ? { "content-length": Buffer.byteLength(bodyStr) } : {}),
+      ...headers
+    };
     req.connection = { remoteAddress: "127.0.0.1" };
 
     const res = new http.ServerResponse(req);
@@ -351,7 +356,8 @@ async function runTests() {
 
     await test("Socket.IO rejects unauthenticated connections, restricts liveUsers to admins, and blocks client events", async () => {
       const io = app.io;
-      const authMiddleware = io._fns[0];
+      const nsp = io.of("/");
+      const authMiddleware = (nsp._fns && nsp._fns[0]) || (nsp.fns && nsp.fns[0]);
       assert.ok(typeof authMiddleware === "function", "Socket.IO auth middleware must be registered");
 
       // 1. Unauthenticated socket rejected
