@@ -1,3 +1,6 @@
+const { getSafeReferrer } = require("../utils/securityHelpers");
+const { logSecurityEvent } = require("../utils/securityLogger");
+
 // High-performance, zero-dependency sliding window rate limiter
 const ipWindows = new Map();
 
@@ -59,6 +62,12 @@ function createRateLimiter({ windowMs, max, message, keyPrefix = "rl" }) {
     res.setHeader("X-RateLimit-Reset", Math.ceil(record.resetTime / 1000));
 
     if (record.count > max) {
+      logSecurityEvent("RATE_LIMIT_EXCEEDED", {
+        req,
+        level: "warn",
+        statusCode: 429,
+        reason: `Rate limit exceeded on prefix=${keyPrefix}`
+      });
       res.setHeader("Retry-After", retryAfterSeconds);
       if (req.xhr || (req.headers.accept && req.headers.accept.includes("json"))) {
         return res.status(429).json({
@@ -69,7 +78,7 @@ function createRateLimiter({ windowMs, max, message, keyPrefix = "rl" }) {
 
       if (req.flash) {
         req.flash("error", message || "Too many requests. Please try again later.");
-        return res.redirect(req.get("Referrer") || "/");
+        return res.redirect(getSafeReferrer(req, "/"));
       }
 
       return res.status(429).send(message || "Too many requests, please try again later.");
