@@ -148,7 +148,10 @@ app.get("/", (req, res) => {
 });
 
 app.get("/login", (req, res) => {
-  res.redirect("/dashboard");
+  if (req.user) {
+    return res.redirect("/dashboard");
+  }
+  res.redirect("/auth/login");
 });
 
 // 404 Handler

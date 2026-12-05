@@ -415,12 +415,17 @@ router.get("/submit", (req, res) => {
 router.post("/submit", asyncHandler(async (req, res) => {
   const { course, week, question, option } = req.body;
 
-  if (!isValidWeek(week)) {
-    return res.status(400).send("Invalid Week");
+  if (!course || !isValidWeek(week)) {
+    return res.status(400).send("Invalid Course or Week");
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    req.flash("error", "Database is currently unavailable in preview mode.");
+    return res.redirect("/dashboard");
   }
 
   await Answer.create({
-    course,
+    course: String(course).trim(),
     week: Number(week),
     question: Number(question),
     option,
@@ -428,7 +433,7 @@ router.post("/submit", asyncHandler(async (req, res) => {
     email: req.user ? req.user.email : "guest@student.portal"
   });
 
-  res.redirect(`/dashboard?course=${course}&week=${week}`);
+  res.redirect(`/dashboard?course=${encodeURIComponent(course)}&week=${Number(week)}`);
 }));
 
 /* ================= BULK ANSWER SUBMIT ================= */
@@ -481,6 +486,11 @@ router.post("/submit-bulk", asyncHandler(async (req, res) => {
     return res.status(400).send("Invalid Week");
   }
 
+  if (mongoose.connection.readyState !== 1) {
+    req.flash("error", "Database is currently unavailable in preview mode.");
+    return res.redirect("/submit-bulk");
+  }
+
   const userEmail = req.user ? req.user.email : "guest@student.portal";
   const userName = req.user ? req.user.name : "Guest Contributor";
 
@@ -504,7 +514,7 @@ router.post("/submit-bulk", asyncHandler(async (req, res) => {
 
   await Answer.insertMany(answerDocs);
 
-  res.redirect(`/submit-bulk?course=${course}&week=${weekNum}`);
+  res.redirect(`/submit-bulk?course=${encodeURIComponent(course)}&week=${weekNum}`);
 }));
 
 /* ================= NOTES MANAGEMENT ================= */
@@ -801,6 +811,10 @@ router.post("/notes/edit/:id", asyncHandler(async (req, res) => {
   }
 
   const { title, description, subject } = req.body;
+  if (!title || !String(title).trim() || !subject) {
+    req.flash("error", "Title and subject are required.");
+    return res.redirect(`/notes/edit/${req.params.id}`);
+  }
   const query = { _id: req.params.id };
   if (req.user.role !== 'admin') {
     query.email = req.user.email;

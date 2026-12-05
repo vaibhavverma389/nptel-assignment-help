@@ -19,6 +19,10 @@ router.get("/register", (req, res) => {
 
 router.post("/register", authLimiter, async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      req.flash("error", "Database is currently unavailable. Please configure MONGO_URI to register.");
+      return res.redirect("/auth/register");
+    }
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
       req.flash("error", "All fields are required");
@@ -80,6 +84,10 @@ router.post("/register", authLimiter, async (req, res) => {
 
 router.post("/login", authLimiter, async (req, res) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      req.flash("error", "Database is currently unavailable. Please explore as Guest or configure MONGO_URI.");
+      return res.redirect("/auth/login");
+    }
     const { email, password } = req.body;
     if (!email || !password) {
       req.flash("error", "Email and password are required");
@@ -135,7 +143,7 @@ const isGoogleConfigured = Boolean(
 
 router.get("/google", (req, res, next) => {
   if (!isGoogleConfigured) {
-    req.flash("error", "Google OAuth is not configured on this deployment. Try One-Click Demo or Email Login.");
+    req.flash("error", "Google OAuth is not configured on this deployment. Please sign in with your email and password.");
     return res.redirect("/auth/login");
   }
   return passport.authenticate("google", { scope: ["profile", "email"] })(req, res, next);
@@ -172,63 +180,6 @@ router.get(
     return res.redirect("/dashboard");
   }
 );
-
-// ================= ONE-CLICK DEMO LOGIN =================
-router.get(["/demo", "/demo/:role"], async (req, res) => {
-  try {
-    const role = (req.params.role || "student").toLowerCase();
-    const isAdmin = role === "admin";
-    const demoEmail = isAdmin ? "demo.admin@nptelhelper.com" : "demo.student@nptelhelper.com";
-    const demoName = isAdmin ? "Demo Administrator" : "Demo Student";
-
-    if (mongoose.connection.readyState !== 1) {
-      req.flash(
-        "success",
-        "Database preview mode: launched Demo Showcase Dashboard!"
-      );
-      return res.redirect("/dashboard?demo=true");
-    }
-
-    let user = await User.findOne({ email: demoEmail });
-    if (!user) {
-      const demoPassword = await bcrypt.hash("Demo123456!", 10);
-      user = await User.create({
-        name: demoName,
-        email: demoEmail,
-        password: demoPassword,
-        role: isAdmin ? "admin" : "student",
-        streak: isAdmin ? 30 : 14,
-        streakLastUpdated: new Date()
-      });
-    }
-
-    const csrfToken = req.session ? req.session.csrfToken : null;
-    req.session.regenerate((err) => {
-      if (err) console.error("Demo login session regen error:", err);
-      if (csrfToken) req.session.csrfToken = csrfToken;
-
-      req.login(user, (loginErr) => {
-        if (loginErr) {
-          console.error("Demo login error:", loginErr);
-          req.flash("error", "Failed to initiate demo login");
-          return res.redirect("/auth/login");
-        }
-
-        req.flash(
-          "success",
-          isAdmin
-            ? "Welcome to Demo Admin mode! You have full access to management features."
-            : "Welcome to Demo Student mode! Feel free to explore."
-        );
-        return res.redirect(isAdmin ? "/admin" : "/dashboard?demo=true");
-      });
-    });
-  } catch (err) {
-    console.error("Demo login handler error:", err);
-    req.flash("error", "Error logging in as demo user");
-    res.redirect("/auth/login");
-  }
-});
 
 // ================= EXPLORE AS GUEST =================
 router.get("/guest", (req, res) => {

@@ -1,7 +1,7 @@
 module.exports = (req, res, next) => {
   try {
     if (!req.user) {
-      return res.redirect("/login");
+      return res.redirect("/auth/login");
     }
 
     if (req.user.role !== "admin") {
