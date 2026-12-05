@@ -13,6 +13,10 @@ const ActivityLog = require("../models/ActivityLog");
 const isAuth = require("../middlewares/auth");
 const csrfMiddleware = require("../middlewares/csrf");
 const { uploadLimiter } = require("../middlewares/rateLimiter");
+const { getSafeReferrer, isSafeHttpsUrl, validateMagicBytes } = require("../utils/securityHelpers");
+const { logSecurityEvent } = require("../utils/securityLogger");
+
+const ALLOWED_OPTIONS = new Set(["A", "B", "C", "D", "True", "False"]);
 
 const DEFAULT_SUBJECTS = [
   { name: "Deep Learning (IIT Madras)" },
@@ -145,12 +149,18 @@ router.get("/dashboard", asyncHandler(async (req, res) => {
     try {
       subjects = await Subject.find().sort({ name: 1 }).lean();
       if (course && weekNum) {
-        answers = await Answer.find({ course, week: weekNum }).sort({ question: 1 }).lean();
+        answers = await Answer.find({ course: String(course), week: weekNum })
+          .select("question option -_id")
+          .sort({ question: 1 })
+          .lean();
         material = await WeekMaterial.findOne({
-          subject: course,
+          subject: String(course),
           week: weekNum,
           type: "material"
         }).lean();
+        if (material && !isSafeHttpsUrl(material.fileUrl)) {
+          material = null;
+        }
       }
     } catch (dbErr) {
       console.warn("Dashboard DB query fallback:", dbErr.message);
@@ -342,7 +352,7 @@ router.get("/study-view", asyncHandler(async (req, res) => {
     }
   }
 
-  if (!material) {
+  if (!material || !isSafeHttpsUrl(material.fileUrl)) {
     return res.render("student/pdf-view", {
       material: null,
       secureUrl: "",
@@ -388,7 +398,7 @@ router.get("/pdf/:type/:week", asyncHandler(async (req, res) => {
     }
   }
 
-  if (!material) {
+  if (!material || !isSafeHttpsUrl(material.fileUrl)) {
     return res.status(404).render("student/pdf-view", {
       material: null,
       secureUrl: "",
@@ -412,11 +422,20 @@ router.get("/submit", (req, res) => {
   res.redirect("/submit-bulk");
 });
 
-router.post("/submit", asyncHandler(async (req, res) => {
+router.post("/submit", isAuth, asyncHandler(async (req, res) => {
   const { course, week, question, option } = req.body;
+  const qNum = Number(question);
 
-  if (!course || !isValidWeek(week)) {
-    return res.status(400).send("Invalid Course or Week");
+  if (
+    typeof course !== "string" ||
+    !course.trim() ||
+    !isValidWeek(week) ||
+    !Number.isInteger(qNum) ||
+    qNum < 1 ||
+    qNum > 100 ||
+    !ALLOWED_OPTIONS.has(String(option))
+  ) {
+    return res.status(400).send("Invalid Course, Week, Question, or Option");
   }
 
   if (mongoose.connection.readyState !== 1) {
@@ -425,12 +444,18 @@ router.post("/submit", asyncHandler(async (req, res) => {
   }
 
   await Answer.create({
-    course: String(course).trim(),
+    course: course.trim().slice(0, 150),
     week: Number(week),
-    question: Number(question),
-    option,
-    user: req.user ? req.user.name : "Guest Contributor",
-    email: req.user ? req.user.email : "guest@student.portal"
+    question: qNum,
+    option: String(option),
+    user: req.user.name,
+    email: req.user.email
+  });
+
+  logSecurityEvent("ANSWER_SUBMITTED", {
+    req,
+    statusCode: 302,
+    meta: { course: course.trim(), week: Number(week), question: qNum }
   });
 
   res.redirect(`/dashboard?course=${encodeURIComponent(course)}&week=${Number(week)}`);
@@ -473,10 +498,10 @@ router.get("/submit-bulk", asyncHandler(async (req, res) => {
   });
 }));
 
-router.post("/submit-bulk", asyncHandler(async (req, res) => {
+router.post("/submit-bulk", isAuth, asyncHandler(async (req, res) => {
   let { course, week, questions, options } = req.body;
 
-  if (!course || !week || !questions || !options) {
+  if (typeof course !== "string" || !course.trim() || !week || !questions || !options) {
     return res.status(400).send("Invalid Data");
   }
 
@@ -491,30 +516,49 @@ router.post("/submit-bulk", asyncHandler(async (req, res) => {
     return res.redirect("/submit-bulk");
   }
 
-  const userEmail = req.user ? req.user.email : "guest@student.portal";
-  const userName = req.user ? req.user.name : "Guest Contributor";
+  const userEmail = req.user.email;
+  const userName = req.user.name;
 
   const questionsArray = Array.isArray(questions) ? questions : [questions];
   const optionsArray = Array.isArray(options) ? options : [options];
 
+  if (questionsArray.length !== optionsArray.length || questionsArray.length > 100) {
+    return res.status(400).send("Invalid question/option count");
+  }
+
+  const safeCourse = course.trim().slice(0, 150);
+  const answerDocs = [];
+  for (let i = 0; i < questionsArray.length; i++) {
+    const qNum = Number(questionsArray[i]);
+    const opt = String(optionsArray[i]);
+    if (!Number.isInteger(qNum) || qNum < 1 || qNum > 100 || !ALLOWED_OPTIONS.has(opt)) {
+      return res.status(400).send("Invalid question number or option value");
+    }
+    answerDocs.push({
+      email: userEmail,
+      user: userName,
+      course: safeCourse,
+      week: weekNum,
+      question: qNum,
+      option: opt
+    });
+  }
+
   await Answer.deleteMany({
     email: userEmail,
-    course,
+    course: safeCourse,
     week: weekNum
   });
 
-  const answerDocs = questionsArray.map((q, i) => ({
-    email: userEmail,
-    user: userName,
-    course,
-    week: weekNum,
-    question: Number(q),
-    option: optionsArray[i]
-  }));
-
   await Answer.insertMany(answerDocs);
 
-  res.redirect(`/submit-bulk?course=${encodeURIComponent(course)}&week=${weekNum}`);
+  logSecurityEvent("BULK_ANSWER_SUBMITTED", {
+    req,
+    statusCode: 302,
+    meta: { course: safeCourse, week: weekNum, count: answerDocs.length }
+  });
+
+  res.redirect(`/submit-bulk?course=${encodeURIComponent(safeCourse)}&week=${weekNum}`);
 }));
 
 /* ================= NOTES MANAGEMENT ================= */
@@ -546,9 +590,14 @@ router.get("/notes", asyncHandler(async (req, res) => {
         ];
       }
 
+      const noteQuery = Note.find(query).sort({ createdAt: -1 });
+      if (!req.user) {
+        noteQuery.select("-email");
+      }
+
       [notes, adminMaterials] = await Promise.all([
-        Note.find(query).sort({ createdAt: -1 }).lean(),
-        subject ? WeekMaterial.find({ subject, type: "material" }).sort({ createdAt: -1 }).lean() : []
+        noteQuery.lean(),
+        subject ? WeekMaterial.find({ subject: String(subject), type: "material" }).sort({ createdAt: -1 }).lean() : []
       ]);
     } catch (dbErr) {
       console.warn("Notes DB query fallback:", dbErr.message);
@@ -586,14 +635,14 @@ router.get("/upload", asyncHandler(async (req, res) => {
 }));
 
 // Handle note upload (file/text)
-router.post("/upload", uploadLimiter, handleUpload, csrfMiddleware.verifyToken, asyncHandler(async (req, res) => {
+router.post("/upload", isAuth, uploadLimiter, handleUpload, csrfMiddleware.verifyToken, asyncHandler(async (req, res) => {
   if (mongoose.connection.readyState !== 1) {
     req.flash("error", "Database is currently unavailable in preview mode. Please configure MONGO_URI to save uploads.");
     return res.redirect("/upload");
   }
   const { title, description, subject } = req.body;
 
-  if (!title || !subject) {
+  if (typeof title !== "string" || typeof subject !== "string" || !title.trim() || !subject.trim()) {
     req.flash("error", "Title and subject are required");
     return res.redirect("/upload");
   }
@@ -602,9 +651,20 @@ router.post("/upload", uploadLimiter, handleUpload, csrfMiddleware.verifyToken, 
   let fileName = null;
 
   if (req.file) {
+    if (!validateMagicBytes(req.file.buffer, req.file.originalname)) {
+      logSecurityEvent("UPLOAD_MAGIC_BYTES_REJECTED", {
+        req,
+        level: "warn",
+        statusCode: 400,
+        reason: "Uploaded file content did not match allowed PDF/PNG/JPEG signature"
+      });
+      req.flash("error", "Invalid file content. Uploaded file signature does not match PDF, PNG, or JPEG.");
+      return res.redirect("/upload");
+    }
+
     try {
       const sanitizedOriginalName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const safeUserName = (req.user ? req.user.name : "guest").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const safeUserName = (req.user ? req.user.name : "student").replace(/[^a-zA-Z0-9_-]/g, "_");
       const result = await imagekit.upload({
         file: req.file.buffer,
         fileName: `${safeUserName}-note-${Date.now()}-${sanitizedOriginalName}`,
@@ -620,22 +680,22 @@ router.post("/upload", uploadLimiter, handleUpload, csrfMiddleware.verifyToken, 
   }
 
   const note = await Note.create({
-    title: title.trim(),
-    description: description ? description.trim() : "",
-    subject,
+    title: title.trim().slice(0, 200),
+    description: typeof description === "string" ? description.trim().slice(0, 5000) : "",
+    subject: subject.trim().slice(0, 150),
     fileUrl,
     fileName,
-    email: req.user ? req.user.email : "guest@student.portal",
-    user: req.user ? req.user.name : "Guest Contributor",
+    email: req.user.email,
+    user: req.user.name,
     status: "pending",
     lastAccessed: new Date()
   });
 
   // Log upload activity
   await ActivityLog.create({
-    userId: req.user ? req.user._id : null,
-    email: req.user ? req.user.email : "guest",
-    userName: req.user ? req.user.name : "Guest",
+    userId: req.user._id,
+    email: req.user.email,
+    userName: req.user.name,
     activityType: "upload",
     itemType: "Note",
     itemId: note._id,
@@ -645,22 +705,23 @@ router.post("/upload", uploadLimiter, handleUpload, csrfMiddleware.verifyToken, 
     timestamp: new Date()
   });
 
+  logSecurityEvent("NOTE_UPLOADED", {
+    req,
+    statusCode: 302,
+    meta: { noteId: String(note._id), subject: note.subject }
+  });
+
   res.redirect("/notes?success=Note added successfully and submitted for approval");
 }));
 
 // Toggle Favorite status
-router.post("/notes/favorite/:id", asyncHandler(async (req, res) => {
-  if (!req.user) {
-    req.flash("error", "Please login to bookmark notes to your favorites.");
-    return res.redirect("/auth/login");
-  }
-
+router.post("/notes/favorite/:id", isAuth, asyncHandler(async (req, res) => {
   const note = await Note.findOne({ _id: req.params.id, email: req.user.email });
   if (note) {
     note.isFavorite = !note.isFavorite;
     await note.save();
   }
-  res.redirect(req.get("Referrer") || "/notes");
+  res.redirect(getSafeReferrer(req, "/notes"));
 }));
 
 // Favorite Notes list
@@ -701,7 +762,7 @@ router.get("/search", asyncHandler(async (req, res) => {
           ];
         }
 
-        notes = await Note.find({
+        const searchQuery = Note.find({
           $and: [
             statusQuery,
             {
@@ -712,7 +773,11 @@ router.get("/search", asyncHandler(async (req, res) => {
               ]
             }
           ]
-        }).sort({ createdAt: -1 }).lean();
+        }).sort({ createdAt: -1 });
+        if (!req.user) {
+          searchQuery.select("-email");
+        }
+        notes = await searchQuery.lean();
       } catch (err) {
         console.warn("Search DB fallback:", err.message);
       }
@@ -763,6 +828,12 @@ router.get("/notes/view/:id", asyncHandler(async (req, res) => {
     const isOwner = req.user && req.user.email === note.email;
     const isAdmin = req.user && req.user.role === "admin";
     if (!isOwner && !isAdmin) {
+      logSecurityEvent("NOTE_UNAUTHORIZED_VIEW", {
+        req,
+        level: "warn",
+        statusCode: 403,
+        meta: { noteId: String(note._id) }
+      });
       return res.status(403).send("Unauthorized access. This note is pending approval or has been rejected.");
     }
   }
@@ -771,7 +842,7 @@ router.get("/notes/view/:id", asyncHandler(async (req, res) => {
   note.lastAccessed = new Date();
   await note.save();
 
-  if (note.fileUrl && note.fileUrl.toLowerCase().endsWith(".pdf")) {
+  if (note.fileUrl && isSafeHttpsUrl(note.fileUrl) && note.fileUrl.toLowerCase().endsWith(".pdf")) {
     return res.render("student/pdf-view", {
       material: note,
       secureUrl: note.fileUrl,
@@ -781,7 +852,10 @@ router.get("/notes/view/:id", asyncHandler(async (req, res) => {
     });
   }
 
-  res.render("student/note-view", { note });
+  const safeNote = note.toObject();
+  if (!req.user) delete safeNote.email;
+  if (safeNote.fileUrl && !isSafeHttpsUrl(safeNote.fileUrl)) safeNote.fileUrl = null;
+  res.render("student/note-view", { note: safeNote });
 }));
 
 // Edit Note GET
@@ -824,11 +898,17 @@ router.post("/notes/edit/:id", asyncHandler(async (req, res) => {
     return res.status(404).render("404");
   }
 
-  note.title = title.trim();
-  note.description = description ? description.trim() : "";
-  note.subject = subject;
+  note.title = title.trim().slice(0, 200);
+  note.description = typeof description === "string" ? description.trim().slice(0, 5000) : "";
+  note.subject = String(subject).trim().slice(0, 150);
   note.lastAccessed = new Date();
   await note.save();
+
+  logSecurityEvent("NOTE_EDITED", {
+    req,
+    statusCode: 302,
+    meta: { noteId: String(note._id) }
+  });
 
   res.redirect("/notes?success=Note updated successfully");
 }));
@@ -887,7 +967,7 @@ router.get("/notes/download/:id", asyncHandler(async (req, res) => {
     return res.status(404).send("File not found");
   }
 
-  if (!note.fileUrl) {
+  if (!note.fileUrl || !isSafeHttpsUrl(note.fileUrl)) {
     return res.status(404).send("File not found");
   }
 
@@ -896,6 +976,12 @@ router.get("/notes/download/:id", asyncHandler(async (req, res) => {
     const isOwner = req.user && req.user.email === note.email;
     const isAdmin = req.user && req.user.role === "admin";
     if (!isOwner && !isAdmin) {
+      logSecurityEvent("NOTE_UNAUTHORIZED_DOWNLOAD", {
+        req,
+        level: "warn",
+        statusCode: 403,
+        meta: { noteId: String(note._id) }
+      });
       return res.status(403).send("Unauthorized access. This note is pending approval or has been rejected.");
     }
   }
@@ -926,7 +1012,7 @@ router.get("/materials/download/:id", asyncHandler(async (req, res) => {
     return res.status(404).send("File not found");
   }
   const material = await WeekMaterial.findById(req.params.id);
-  if (!material || !material.fileUrl) {
+  if (!material || !material.fileUrl || !isSafeHttpsUrl(material.fileUrl)) {
     return res.status(404).send("File not found");
   }
 

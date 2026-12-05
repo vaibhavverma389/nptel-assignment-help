@@ -18,6 +18,8 @@ const isAdmin = require("../middlewares/isAdmin");
 const csrfMiddleware = require("../middlewares/csrf");
 const asyncHandler = require("../utils/asyncHandler");
 const exportExcel = require("../utils/exportExcel");
+const { validateMagicBytes } = require("../utils/securityHelpers");
+const { logSecurityEvent } = require("../utils/securityLogger");
 
 // Validate MongoDB ObjectId params across all admin routes
 router.param("id", (req, res, next, id) => {
@@ -149,6 +151,16 @@ router.post(
 
     if (type === "assignment" && !week) {
       return res.status(400).send("Week is required for assignments");
+    }
+
+    if (!validateMagicBytes(req.file.buffer, req.file.originalname)) {
+      logSecurityEvent("ADMIN_UPLOAD_MAGIC_BYTES_REJECTED", {
+        req,
+        level: "warn",
+        statusCode: 400,
+        reason: "Admin upload content did not match PDF magic bytes"
+      });
+      return res.status(400).send("Invalid file content. Only valid PDF documents are allowed.");
     }
 
     try {
@@ -334,7 +346,7 @@ router.get(
   "/admin/users",
   isAdmin,
   asyncHandler(async (req, res) => {
-    const users = await User.find().lean();
+    const users = await User.find().select("-password").lean();
     res.render("admin/users", { users });
   })
 );
@@ -343,7 +355,7 @@ router.get(
   "/admin/export/users",
   isAdmin,
   asyncHandler(async (req, res) => {
-    const users = await User.find().sort({ date: -1 }).lean();
+    const users = await User.find().select("-password").sort({ date: -1 }).lean();
 
     const rows = users.map((u, i) => ({
       sn: i + 1,

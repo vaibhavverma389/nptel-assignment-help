@@ -60,7 +60,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEdit('<%= s._id %>')" style="padding: 6px 12px; font-size: 0.8rem;" title="Rename Subject">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <form method="post" action="/admin/subjects/delete/<%= s._id %>" style="margin: 0;" onsubmit="return confirm('Delete \'<%= s.name %>\'? Associated materials may be affected.');">
+                <form method="post" action="/admin/subjects/delete/<%= s._id %>" style="margin: 0;" data-name="<%= s.name %>" onsubmit="return confirm('Delete \'' + this.dataset.name + '\'? Associated materials may be affected.');">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
                   <button class="btn btn-remove btn-sm" style="padding: 6px 12px; font-size: 0.8rem;" title="Delete Subject">
                     <i class="fa-solid fa-trash-can"></i>

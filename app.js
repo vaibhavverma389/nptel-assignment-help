@@ -1,6 +1,7 @@
 process.env.TZ = "Asia/Kolkata";
 require("dotenv").config();
 
+const crypto = require("crypto");
 const express = require("express");
 const session = require("express-session");
 const MongoStore = require("connect-mongo").default;
@@ -8,17 +9,29 @@ const passport = require("passport");
 const flash = require("connect-flash");
 const path = require("path");
 const helmet = require("helmet");
+const hpp = require("hpp");
 const compression = require("compression");
+const mongoose = require("mongoose");
 
 const http = require("http");
 const { Server } = require("socket.io");
 
 const connectDB = require("./utils/db");
+const securityLogger = require("./utils/securityLogger");
+const User = require("./models/User");
 
 /* ================= SECURITY VALIDATION ================= */
-const sessionSecret = process.env.SESSION_SECRET || "nptel_development_secret_key_2026";
-if (!process.env.SESSION_SECRET) {
-  console.warn("⚠️ WARNING: SESSION_SECRET is not configured in .env. Using fallback secret.");
+const isProd = process.env.NODE_ENV === "production";
+let sessionSecret = process.env.SESSION_SECRET;
+
+if (isProd) {
+  if (!sessionSecret || sessionSecret.length < 32) {
+    throw new Error("FATAL: SESSION_SECRET must be configured with at least 32 characters in production.");
+  }
+} else if (!sessionSecret) {
+  // Never use a static hardcoded fallback secret; generate an ephemeral CSPRNG secret for local dev/test.
+  sessionSecret = crypto.randomBytes(32).toString("hex");
+  console.warn("⚠️ WARNING: SESSION_SECRET is not configured in .env. Using ephemeral CSPRNG secret for development.");
 }
 
 /* ================= ROUTES ================= */
@@ -29,7 +42,6 @@ const contactRoutes = require("./routes/contactRoutes");
 
 /* ================= MIDDLEWARES ================= */
 const lastActive = require("./middlewares/lastActive");
-const isAuth = require("./middlewares/auth");
 const csrfMiddleware = require("./middlewares/csrf");
 const mongoSanitize = require("./middlewares/mongoSanitize");
 
@@ -41,29 +53,84 @@ app.disable("x-powered-by");
 
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "https://backend-flax-sigma-33.vercel.app",
+          "https://cdnjs.cloudflare.com"
+        ],
+        styleSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "https://fonts.googleapis.com",
+          "https://cdnjs.cloudflare.com"
+        ],
+        fontSrc: [
+          "'self'",
+          "https://fonts.gstatic.com",
+          "https://cdnjs.cloudflare.com",
+          "data:"
+        ],
+        imgSrc: [
+          "'self'",
+          "data:",
+          "https://ik.imagekit.io",
+          "https://lh3.googleusercontent.com",
+          "https://*.googleusercontent.com"
+        ],
+        connectSrc: [
+          "'self'",
+          "https://backend-flax-sigma-33.vercel.app",
+          "ws:",
+          "wss:"
+        ],
+        frameSrc: [
+          "'self'",
+          "https://ik.imagekit.io",
+          "https://www.w3.org"
+        ],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'self'"]
+      }
+    },
     crossOriginEmbedderPolicy: false,
-    crossOriginResourcePolicy: { policy: "cross-origin" },
+    crossOriginResourcePolicy: { policy: "same-site" },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
-    hsts: process.env.NODE_ENV === "production" ? {
-      maxAge: 31536000,
-      includeSubDomains: true,
-      preload: true
-    } : false,
+    hsts: isProd
+      ? {
+          maxAge: 31536000,
+          includeSubDomains: true,
+          preload: true
+        }
+      : false,
     noSniff: true,
-    xssFilter: true
+    frameguard: { action: "sameorigin" }
   })
 );
 
 app.use(compression());
-
 app.set("trust proxy", 1);
 
-// Production HTTPS Enforcement
-if (process.env.NODE_ENV === "production") {
+// Production HTTPS Enforcement (safe against Host Header Injection)
+if (isProd) {
   app.use((req, res, next) => {
     if (req.headers["x-forwarded-proto"] && req.headers["x-forwarded-proto"] !== "https") {
-      return res.redirect(301, `https://${req.headers.host}${req.url}`);
+      if (process.env.APP_URL) {
+        try {
+          const trustedOrigin = new URL(process.env.APP_URL).origin;
+          return res.redirect(301, `${trustedOrigin}${req.originalUrl}`);
+        } catch (e) {}
+      }
+      const rawHost = String(req.headers.host || "");
+      if (/^[a-zA-Z0-9.-]+(:\d+)?$/.test(rawHost)) {
+        return res.redirect(301, `https://${rawHost}${req.originalUrl}`);
+      }
+      return res.status(400).send("Invalid Host Header");
     }
     next();
   });
@@ -77,8 +144,9 @@ app.use(async (req, res, next) => {
   next();
 });
 
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.use(express.urlencoded({ extended: true, limit: "100kb" }));
+app.use(express.json({ limit: "100kb" }));
+app.use(hpp());
 app.use(mongoSanitize);
 
 app.use(express.static(path.join(__dirname, "public")));
@@ -96,29 +164,28 @@ if (process.env.MONGO_URI) {
   }
 }
 
-app.use(
-  session({
-    name: "nptel.sid",
-    secret: sessionSecret,
+const sessionMiddleware = session({
+  name: "nptel.sid",
+  secret: sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  ...(sessionStore ? { store: sessionStore } : {}),
+  cookie: {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: "lax",
+    maxAge: 1000 * 60 * 60 * 24 * 7
+  }
+});
 
-    resave: false,
-    saveUninitialized: false,
-
-    ...(sessionStore ? { store: sessionStore } : {}),
-
-    cookie: {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production" && !process.env.DISABLE_SECURE_COOKIE,
-      sameSite: "lax",
-      maxAge: 1000 * 60 * 60 * 24 * 30
-    }
-  })
-);
-
+app.use(sessionMiddleware);
 app.use(flash());
 
 app.use(passport.initialize());
 app.use(passport.session());
+
+// Attach requestId and automated admin/denial audit logging
+app.use(securityLogger.requestMiddleware);
 
 // Anti-CSRF Token Middleware (Session-bound)
 app.use(csrfMiddleware);
@@ -165,7 +232,6 @@ app.use((err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
-  const isProd = process.env.NODE_ENV === "production";
   if (req.xhr || (req.headers.accept && req.headers.accept.includes("json"))) {
     return res.status(err.status || 500).json({
       error: isProd ? "An unexpected error occurred. Please try again later." : (err.message || "Internal Server Error")
@@ -174,12 +240,63 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).render("404");
 });
 
+/* ================= HARDENED SOCKET.IO ================= */
 const server = http.createServer(app);
+
+const socketOrigin = process.env.APP_URL
+  ? process.env.APP_URL
+  : isProd
+  ? false
+  : ["http://localhost:3000", "http://127.0.0.1:3000"];
 
 const io = new Server(server, {
   cors: {
-    origin: process.env.APP_URL || "*",
-    methods: ["GET", "POST"]
+    origin: socketOrigin,
+    methods: ["GET", "POST"],
+    credentials: true
+  },
+  maxHttpBufferSize: 1e4 // 10KB payload limit to mitigate memory DoS
+});
+
+// Share Express session with Socket.IO handshake
+io.engine.use(sessionMiddleware);
+
+// Enforce authenticated Passport session on all Socket.IO connections
+io.use(async (socket, next) => {
+  try {
+    const sess = socket.request.session;
+    const userId = sess?.passport?.user;
+
+    if (!userId) {
+      securityLogger.logSecurityEvent("SOCKET_UNAUTHENTICATED_REJECTED", {
+        level: "warn",
+        ip: socket.handshake.address,
+        reason: "No authenticated session on Socket.IO handshake"
+      });
+      return next(new Error("Unauthorized: Authentication required"));
+    }
+
+    let user = null;
+    if (mongoose.connection.readyState === 1) {
+      user = await User.findById(userId).select("-password").lean();
+    } else if (sess.passport?.userObj) {
+      // Test/offline fallback when passport session holds verified user object
+      user = sess.passport.userObj;
+    }
+
+    if (!user) {
+      securityLogger.logSecurityEvent("SOCKET_INVALID_USER_REJECTED", {
+        level: "warn",
+        ip: socket.handshake.address,
+        reason: "Session user not found"
+      });
+      return next(new Error("Unauthorized: Invalid user session"));
+    }
+
+    socket.user = user;
+    next();
+  } catch (err) {
+    next(new Error("Unauthorized"));
   }
 });
 
@@ -189,11 +306,30 @@ let onlineUsers = 0;
 
 io.on("connection", (socket) => {
   onlineUsers++;
-  io.emit("liveUsers", onlineUsers);
+
+  // Only verified administrators receive live user telemetry broadcasts
+  if (socket.user && socket.user.role === "admin") {
+    socket.join("admins");
+  }
+
+  io.to("admins").emit("liveUsers", onlineUsers);
+
+  // Reject any client-emitted custom events (server-to-admin broadcast only)
+  socket.onAny((eventName) => {
+    securityLogger.logSecurityEvent("SOCKET_UNAUTHORIZED_CLIENT_EVENT", {
+      level: "warn",
+      userId: socket.user?._id ? String(socket.user._id) : null,
+      email: socket.user?.email || null,
+      role: socket.user?.role || null,
+      ip: socket.handshake.address,
+      reason: `Rejected client Socket.IO event: ${String(eventName).slice(0, 64)}`
+    });
+    socket.emit("error", { error: "Unauthorized Socket.IO event" });
+  });
 
   socket.on("disconnect", () => {
     if (onlineUsers > 0) onlineUsers--;
-    io.emit("liveUsers", onlineUsers);
+    io.to("admins").emit("liveUsers", onlineUsers);
   });
 });
 
@@ -205,4 +341,6 @@ if (require.main === module && !process.env.VERCEL) {
   });
 }
 
+app.server = server;
+app.io = io;
 module.exports = app;

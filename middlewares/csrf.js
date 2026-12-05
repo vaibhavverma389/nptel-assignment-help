@@ -77,6 +77,10 @@ function csrfMiddleware(req, res, next) {
     return next();
   }
 
+<<<<<<< HEAD
+=======
+  // Only Google OAuth callback handshakes are excluded from HTML form CSRF
+>>>>>>> ee4333c5ff73fdc2b0a82561bff98696ff7662ac
   const isExcluded = req.path.startsWith("/auth/google");
   if (isExcluded) {
     return next();
