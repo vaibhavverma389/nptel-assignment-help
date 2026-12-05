@@ -9,7 +9,6 @@ const Answer = require("../models/Answer");
 const Subject = require("../models/Subject");
 const WeekMaterial = require("../models/WeekMaterial");
 const Note = require("../models/Note");
-const VisitorLog = require("../models/VisitorLog");
 const ActivityLog = require("../models/ActivityLog");
 const isAuth = require("../middlewares/auth");
 const csrfMiddleware = require("../middlewares/csrf");
@@ -177,21 +176,17 @@ router.get("/dashboard", asyncHandler(async (req, res) => {
         lastAccessed: { $gte: sevenDaysAgo }
       });
 
-      const logs = await VisitorLog.find({
+      const logs = await ActivityLog.find({
         email: req.user.email,
-        path: { $regex: /subject=/i }
-      }).lean();
+        subject: { $exists: true, $ne: "" }
+      }).select("subject").lean();
 
       if (logs.length > 0) {
         const subjectCounts = {};
         logs.forEach(log => {
-          try {
-            const urlObj = new URL(log.path, "http://localhost");
-            const subject = urlObj.searchParams.get("subject");
-            if (subject) {
-              subjectCounts[subject] = (subjectCounts[subject] || 0) + 1;
-            }
-          } catch (e) { }
+          if (log.subject) {
+            subjectCounts[log.subject] = (subjectCounts[log.subject] || 0) + 1;
+          }
         });
 
         let maxCount = 0;
@@ -203,7 +198,7 @@ router.get("/dashboard", asyncHandler(async (req, res) => {
         }
       }
     } catch (err) {
-      console.error("Dashboard visitor log query error:", err.message);
+      console.error("Dashboard activity log query error:", err.message);
     }
   }
 
@@ -278,15 +273,13 @@ router.get("/overview", asyncHandler(async (req, res) => {
   let coursesCount = 0;
   let notesCount = 0;
   let answersCount = 0;
-  let visitorsCount = 0;
 
   if (mongoose.connection.readyState === 1) {
     try {
-      [coursesCount, notesCount, answersCount, visitorsCount] = await Promise.all([
+      [coursesCount, notesCount, answersCount] = await Promise.all([
         Subject.countDocuments(),
         Note.countDocuments({ status: "approved" }),
-        Answer.countDocuments(),
-        VisitorLog.countDocuments()
+        Answer.countDocuments()
       ]);
     } catch (err) {
       console.warn("Overview DB query fallback:", err.message);
@@ -297,19 +290,10 @@ router.get("/overview", asyncHandler(async (req, res) => {
     stats: {
       coursesCount: coursesCount || 15,
       notesCount: notesCount || 52,
-      answersCount: answersCount || 160,
-      visitorsCount: visitorsCount || 2480
+      answersCount: answersCount || 160
     }
   });
 }));
-
-/* ================= PUBLIC UTM LINK GENERATOR ================= */
-router.get("/utm-builder", (req, res) => {
-  const protocol = req.protocol;
-  const host = req.get("host");
-  const baseUrl = `${protocol}://${host}`;
-  res.render("utm-builder", { baseUrl });
-});
 
 /* ================= STUDY MATERIAL ================= */
 router.get("/study-material", asyncHandler(async (req, res) => {

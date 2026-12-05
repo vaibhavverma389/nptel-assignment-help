@@ -10,7 +10,6 @@ const User = require("../models/User");
 const Answer = require("../models/Answer");
 const Subject = require("../models/Subject");
 const WeekMaterial = require("../models/WeekMaterial");
-const VisitorLog = require("../models/VisitorLog");
 const ContactMessage = require("../models/ContactMessage");
 const Note = require("../models/Note");
 const ActivityLog = require("../models/ActivityLog");
@@ -80,50 +79,15 @@ const DATE_RANGES = {
 };
 
 
-const EXCEL_COLUMNS = {
-  VISITORS: [
-    { header: "S.N.", key: "sn", width: 8 },
-    { header: "IP", key: "ip", width: 18 },
-    { header: "Email", key: "email", width: 28 },
-    { header: "Role", key: "role", width: 12 },
-    { header: "Path", key: "path", width: 30 },
-    { header: "Method", key: "method", width: 10 },
-    { header: "Visited At", key: "visitedAt", width: 20 }
-  ]
-};
-
-// Helper: Format visitor log for export
-const formatVisitorLog = (logs) => {
-  return logs.map((v, i) => ({
-    sn: i + 1,
-    ip: v.ip || "N/A",
-    email: v.email || "Guest",
-    role: v.role || "guest",
-    path: v.path || "N/A",
-    method: v.method || "GET",
-    visitedAt: v.visitedAt
-      ? new Date(v.visitedAt).toLocaleString("en-IN")
-      : ""
-  }));
-};
-
 // Helper: Get dashboard statistics
 const getDashboardStats = async () => {
   const last24Hours = DATE_RANGES.LAST_24_HOURS();
-  const oneWeekAgo = DATE_RANGES.LAST_7_DAYS();
 
   return Promise.all([
     User.countDocuments(),
     Answer.countDocuments(),
-    VisitorLog.countDocuments({ role: { $ne: "admin" } }),
-    VisitorLog.countDocuments({ visitedAt: { $gte: last24Hours } }),
-    User.countDocuments({ date: { $gte: last24Hours } }),
-    VisitorLog.aggregate([
-      { $match: { visitedAt: { $gte: oneWeekAgo } } },
-      { $group: { _id: "$path", total: { $sum: 1 } } },
-      { $sort: { total: -1 } },
-      { $limit: 5 }
-    ])
+    ActivityLog.countDocuments({ timestamp: { $gte: last24Hours } }),
+    User.countDocuments({ date: { $gte: last24Hours } })
   ]);
 };
 
@@ -136,302 +100,18 @@ router.get(
     const [
       usersCount,
       answersCount,
-      loggedInUsers,
       logsLast24h,
-      newUsersLast24h,
-      topRoutes
+      newUsersLast24h
     ] = await getDashboardStats();
 
     res.render("admin/dashboard", {
       usersCount,
       answersCount,
-      loggedInUsers,
-      guests: 0,
       logsLast24h,
-      newUsersLast24h,
-      topRoutes
+      newUsersLast24h
     });
   })
 );
-
-// ================= VISITORS =================
-
-router.get(
-  "/admin/visitors",
-  isAdmin,
-  asyncHandler(async (req, res) => {
-    const today = DATE_RANGES.TODAY();
-    const { from, to, search } = req.query;
-    const query = {};
-
-    if (from || to) {
-      query.visitedAt = {};
-      if (from) {
-        const fromDate = new Date(from);
-        if (!isNaN(fromDate.getTime())) {
-          fromDate.setHours(0, 0, 0, 0);
-          query.visitedAt.$gte = fromDate;
-        }
-      }
-      if (to) {
-        const toDate = new Date(to);
-        if (!isNaN(toDate.getTime())) {
-          toDate.setHours(23, 59, 59, 999);
-          query.visitedAt.$lte = toDate;
-        }
-      }
-    }
-
-    if (search && search.trim()) {
-      const safeSearch = escapeRegex(search.trim());
-      query.$or = [
-        { email: { $regex: safeSearch, $options: "i" } },
-        { ip: { $regex: safeSearch, $options: "i" } }
-      ];
-    }
-
-    const [logs, loggedInUsers, todayVisits, totalVisits] = await Promise.all([
-      VisitorLog.find(query)
-        .select("+ip")
-        .sort({ visitedAt: -1 })
-        .limit(500)
-        .lean(),
-      VisitorLog.countDocuments({ role: { $ne: "admin" } }),
-      VisitorLog.countDocuments({ visitedAt: { $gte: today } }),
-      VisitorLog.countDocuments()
-    ]);
-
-    res.render("admin/visitors", {
-      logs,
-      loggedInUsers,
-      guests: 0,
-      todayVisits,
-      totalVisits,
-      filter: {
-        from: from || "",
-        to: to || "",
-        search: search || ""
-      }
-    });
-  })
-);
-
-// ================= COMPANY UTM TRACKING =================
-router.get(
-  "/admin/utm",
-  isAdmin,
-  asyncHandler(async (req, res) => {
-    const companyLogs = await VisitorLog.aggregate([
-      { $match: { utmCompany: { $exists: true, $ne: null, $ne: "" } } },
-      {
-        $group: {
-          _id: "$utmCompany",
-          totalVisits: { $sum: 1 },
-          lastVisited: { $max: "$visitedAt" },
-          uniqueVisitors: { $addToSet: "$hashedIP" },
-          paths: { $push: "$path" },
-          sources: { $addToSet: "$utmSource" }
-        }
-      },
-      {
-        $project: {
-          company: "$_id",
-          totalVisits: 1,
-          lastVisited: 1,
-          uniqueCount: { $size: "$uniqueVisitors" },
-          sources: 1,
-          recentPath: { $arrayElemAt: ["$paths", -1] }
-        }
-      },
-      { $sort: { totalVisits: -1 } }
-    ]);
-
-    const recentUtmVisitors = await VisitorLog.find({
-      utmCompany: { $exists: true, $ne: null, $ne: "" }
-    })
-      .sort({ visitedAt: -1 })
-      .limit(50)
-      .lean();
-
-    const protocol = req.protocol;
-    const host = req.get("host");
-    const baseUrl = `${protocol}://${host}`;
-
-    res.render("admin/utm", {
-      companyLogs,
-      recentUtmVisitors,
-      baseUrl
-    });
-  })
-);
-
-// ================= EXPORT VISITORS =================
-router.get("/admin/export/visitors", isAdmin, asyncHandler(async (req, res) => {
-
-  const { from, to, search } = req.query;
-  const query = {};
-
-  if (from || to) {
-    query.visitedAt = {};
-    if (from) {
-      const fromDate = new Date(from);
-      if (!isNaN(fromDate.getTime())) {
-        fromDate.setHours(0, 0, 0, 0);
-        query.visitedAt.$gte = fromDate;
-      }
-    }
-    if (to) {
-      const toDate = new Date(to);
-      if (!isNaN(toDate.getTime())) {
-        toDate.setHours(23, 59, 59, 999);
-        query.visitedAt.$lte = toDate;
-      }
-    }
-  }
-
-  if (search && search.trim()) {
-    const safeSearch = escapeRegex(search.trim());
-    query.$or = [
-      { email: { $regex: safeSearch, $options: "i" } },
-      { ip: { $regex: safeSearch, $options: "i" } }
-    ];
-  }
-
-  const logs = await VisitorLog.find(query)
-    .select("+ip hashedIP userId email role country city region timezone postal lat lon isp asn path method statusCode responseTime eventType device browser browserVersion os isBot referer language dnt isAjax secFetchSite secFetchMode protocol queryParams sessionId visitedAt screenWidth screenHeight connectionType cpuCores deviceMemory")
-    .sort({ visitedAt: -1 })
-    .limit(20000)
-    .lean();
-
-  const rows = logs.map((v, i) => ({
-    sn: i + 1,
-
-    // 👤 USER
-    userId: v.userId || "",
-    email: v.email || "Guest",
-    role: v.role || "guest",
-
-    // 🌐 IP
-    ip: v.ip || "",
-
-    // 📍 GEO
-    country: v.country || "",
-    city: v.city || "",
-    region: v.region || "",
-    timezone: v.timezone || "",
-    postal: v.postal || "",
-    lat: v.lat || "",
-    lon: v.lon || "",
-    isp: v.isp || "",
-    asn: v.asn || "",
-
-    // 🌍 REQUEST
-    path: v.path || "",
-    method: v.method || "",
-    statusCode: v.statusCode || "",
-    responseTime: v.responseTime || "",
-    eventType: v.eventType || "visit",
-
-    // 💻 DEVICE
-    device: v.device || "",
-    browser: v.browser || "",
-    browserVersion: v.browserVersion || "",
-    os: v.os || "",
-    isBot: v.isBot ? "Yes" : "No",
-
-    // 💻 SYSTEM & NETWORK
-    screenWidth: v.screenWidth || "",
-    screenHeight: v.screenHeight || "",
-    connectionType: v.connectionType ? v.connectionType.toUpperCase() : "",
-    cpuCores: v.cpuCores || "",
-    deviceMemory: v.deviceMemory || "",
-
-    // 🔗 TRACKING
-    referer: v.referer || "Direct",
-    language: v.language || "",
-    dnt: v.dnt ? "Yes" : "No",
-    isAjax: v.isAjax ? "Yes" : "No",
-    secFetchSite: v.secFetchSite || "",
-    secFetchMode: v.secFetchMode || "",
-    protocol: v.protocol || "",
-    queryParams: v.queryParams?.join(", ") || "",
-
-    // 🔐 SESSION
-    sessionId: v.sessionId || "",
-
-    // ⏱️ TIME
-    visitedAt: v.visitedAt
-      ? new Date(v.visitedAt).toLocaleString("en-IN", {
-          timeZone: "Asia/Kolkata"
-        })
-      : ""
-  }));
-
-  const columns = [
-
-    { header: "S.N.", key: "sn", width: 8 },
-
-    // USER
-    { header: "User ID", key: "userId", width: 28 },
-    { header: "Email", key: "email", width: 28 },
-    { header: "Role", key: "role", width: 12 },
-
-    // IP
-    { header: "IP Address", key: "ip", width: 18 },
-
-    // GEO
-    { header: "Country", key: "country", width: 12 },
-    { header: "City", key: "city", width: 18 },
-    { header: "Region", key: "region", width: 18 },
-    { header: "Timezone", key: "timezone", width: 18 },
-    { header: "Postal", key: "postal", width: 12 },
-    { header: "Latitude", key: "lat", width: 12 },
-    { header: "Longitude", key: "lon", width: 12 },
-    { header: "ISP", key: "isp", width: 20 },
-    { header: "ASN", key: "asn", width: 12 },
-
-    // REQUEST
-    { header: "Path", key: "path", width: 40 },
-    { header: "Method", key: "method", width: 10 },
-    { header: "Status Code", key: "statusCode", width: 12 },
-    { header: "Response Time (ms)", key: "responseTime", width: 18 },
-    { header: "Event Type", key: "eventType", width: 18 },
-
-    // DEVICE
-    { header: "Device", key: "device", width: 12 },
-    { header: "Browser", key: "browser", width: 14 },
-    { header: "Browser Version", key: "browserVersion", width: 16 },
-    { header: "OS", key: "os", width: 14 },
-    { header: "Bot", key: "isBot", width: 10 },
-
-    // SYSTEM & NETWORK INFO
-    { header: "Screen Width", key: "screenWidth", width: 14 },
-    { header: "Screen Height", key: "screenHeight", width: 14 },
-    { header: "Connection Type", key: "connectionType", width: 16 },
-    { header: "CPU Cores", key: "cpuCores", width: 12 },
-    { header: "Device Memory (GB)", key: "deviceMemory", width: 18 },
-
-    // TRACKING
-    { header: "Referer", key: "referer", width: 30 },
-    { header: "Language", key: "language", width: 14 },
-    { header: "DNT", key: "dnt", width: 10 },
-    { header: "AJAX", key: "isAjax", width: 10 },
-    { header: "Fetch Site", key: "secFetchSite", width: 16 },
-    { header: "Fetch Mode", key: "secFetchMode", width: 16 },
-    { header: "Protocol", key: "protocol", width: 10 },
-    { header: "Query Params", key: "queryParams", width: 25 },
-
-    // SESSION
-    { header: "Session ID", key: "sessionId", width: 25 },
-
-    // TIME
-    { header: "Visited At (IST)", key: "visitedAt", width: 22 }
-
-  ];
-
-  await exportExcel(res, "Full Visitor Logs", columns, rows, "visitors_full.xlsx");
-
-}));
 
 // ================= MATERIALS =================
 

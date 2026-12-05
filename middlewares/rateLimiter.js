@@ -98,12 +98,6 @@ module.exports = {
     max: 20,
     message: "Hourly note upload limit reached. Please try again later.",
     keyPrefix: "upload"
-  }),
-  pingLimiter: createRateLimiter({
-    windowMs: 60 * 1000, // 1 minute
-    max: 60,
-    message: "Rate limit exceeded for telemetry.",
-    keyPrefix: "ping"
   })
 };
 

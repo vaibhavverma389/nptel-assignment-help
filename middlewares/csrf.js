@@ -64,11 +64,8 @@ function csrfMiddleware(req, res, next) {
   }
 
   // Endpoints that are explicitly excluded from standard HTML form CSRF
-  // 1. /ping (client telemetry beacon)
-  // 2. /auth/google (OAuth handshakes)
-  const isExcluded =
-    req.path === "/ping" ||
-    req.path.startsWith("/auth/google");
+  // 1. /auth/google (OAuth handshakes)
+  const isExcluded = req.path.startsWith("/auth/google");
 
   if (isExcluded) {
     return next();

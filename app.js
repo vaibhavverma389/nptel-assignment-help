@@ -26,11 +26,9 @@ const authRoutes = require("./routes/authRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const contactRoutes = require("./routes/contactRoutes");
-const pingRoutes = require("./routes/ping");
 
 /* ================= MIDDLEWARES ================= */
 const lastActive = require("./middlewares/lastActive");
-const visitorLogger = require("./middlewares/visitorLogger");
 const isAuth = require("./middlewares/auth");
 const csrfMiddleware = require("./middlewares/csrf");
 const mongoSanitize = require("./middlewares/mongoSanitize");
@@ -133,7 +131,6 @@ app.use((req, res, next) => {
 });
 
 app.use(lastActive);
-app.use(visitorLogger);
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
@@ -142,7 +139,6 @@ app.use("/auth", authRoutes);
 app.use(studentRoutes);
 app.use(adminRoutes);
 app.use(contactRoutes);
-app.use(pingRoutes);
 
 app.get("/", (req, res) => {
   if (req.user) {
