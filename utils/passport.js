@@ -1,6 +1,8 @@
 const passport = require("passport");
 const GoogleStrategy = require("passport-google-oauth20").Strategy;
+const mongoose = require("mongoose");
 const User = require("../models/User");
+const { logSecurityEvent } = require("./securityLogger");
 
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   passport.use(
@@ -8,37 +10,50 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
       {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL: "/auth/google/callback",
+        callbackURL: process.env.GOOGLE_CALLBACK_URL || "/auth/google/callback"
       },
       async (accessToken, refreshToken, profile, done) => {
         try {
-          const email =
-            profile.emails && profile.emails.length > 0
-              ? profile.emails[0].value
-              : null;
-
-          if (!email) {
-            return done(new Error("No email found from Google"), null);
+          if (mongoose.connection.readyState !== 1) {
+            return done(new Error("Database unavailable for Google authentication"), null);
           }
 
-          const photo =
-            profile.photos && profile.photos.length > 0
-              ? profile.photos[0].value
-              : null;
+          const emailEntry = profile.emails && profile.emails[0];
+          const rawEmail = emailEntry ? emailEntry.value : null;
+          const isEmailVerified =
+            profile._json?.email_verified !== false && emailEntry?.verified !== false;
 
-          let user = await User.findOne({ email });
+          if (!rawEmail || !isEmailVerified) {
+            logSecurityEvent("GOOGLE_AUTH_FAILED", {
+              level: "warn",
+              reason: "Missing or unverified email from Google OAuth"
+            });
+            return done(new Error("A verified Google email is required"), null);
+          }
+
+          const email = String(rawEmail).trim().toLowerCase();
+          const photo =
+            profile.photos && profile.photos.length > 0 ? profile.photos[0].value : null;
+
+          let user = await User.findOne({ email }).select("-password");
 
           if (!user) {
             user = await User.create({
-              name: profile.displayName,
+              name: String(profile.displayName || "Student").trim().slice(0, 120),
               email,
               role: "student",
-              photo, // 👈 Google profile photo
+              photo
             });
+            user = user.toObject();
+            delete user.password;
           }
 
           return done(null, user);
         } catch (err) {
+          logSecurityEvent("GOOGLE_AUTH_ERROR", {
+            level: "error",
+            reason: err.message
+          });
           return done(err, null);
         }
       }
@@ -49,13 +64,17 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 }
 
 passport.serializeUser((user, done) => {
-  done(null, user.id);
+  done(null, user._id ? String(user._id) : user.id);
 });
 
 passport.deserializeUser(async (id, done) => {
   try {
-    const user = await User.findById(id);
-    done(null, user);
+    if (mongoose.connection.readyState !== 1) {
+      return done(null, false);
+    }
+    const user = await User.findById(id).select("-password").lean();
+    if (user && !user.id) user.id = String(user._id);
+    done(null, user || false);
   } catch (err) {
     done(err, null);
   }

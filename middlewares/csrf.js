@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { logSecurityEvent } = require("../utils/securityLogger");
 
 function verifyCsrfToken(req, res, next) {
   if (!req.session) {
@@ -18,7 +19,15 @@ function verifyCsrfToken(req, res, next) {
     !req.session.csrfToken ||
     submittedToken.length !== req.session.csrfToken.length
   ) {
-    console.warn(`[Security] CSRF Validation Failed for ${req.method} ${req.originalUrl} from IP ${req.ip}`);
+    logSecurityEvent("CSRF_VALIDATION_FAILED", {
+      req,
+      level: "warn",
+      statusCode: 403,
+      reason: "Missing or malformed CSRF token"
+    });
+    if (req.xhr || (req.headers.accept && req.headers.accept.includes("json"))) {
+      return res.status(403).json({ error: "Invalid or missing CSRF token" });
+    }
     if (req.flash) {
       req.flash("error", "Security validation failed: Invalid or expired session form token. Please try again.");
     }
@@ -31,7 +40,15 @@ function verifyCsrfToken(req, res, next) {
   );
 
   if (!isValid) {
-    console.warn(`[Security] CSRF Token Mismatch for ${req.method} ${req.originalUrl}`);
+    logSecurityEvent("CSRF_TOKEN_MISMATCH", {
+      req,
+      level: "warn",
+      statusCode: 403,
+      reason: "CSRF token mismatch"
+    });
+    if (req.xhr || (req.headers.accept && req.headers.accept.includes("json"))) {
+      return res.status(403).json({ error: "CSRF token mismatch" });
+    }
     if (req.flash) {
       req.flash("error", "Security validation failed: Form token mismatch. Please refresh and try again.");
     }
@@ -45,7 +62,6 @@ function verifyCsrfToken(req, res, next) {
  * Robust Zero-Dependency Session-Bound CSRF Protection Middleware
  */
 function csrfMiddleware(req, res, next) {
-  // 1. Ensure user has an active session CSRF secret token
   if (!req.session) {
     return next();
   }
@@ -54,19 +70,14 @@ function csrfMiddleware(req, res, next) {
     req.session.csrfToken = crypto.randomBytes(32).toString("hex");
   }
 
-  // Expose token to all EJS templates and views via res.locals
   res.locals.csrfToken = req.session.csrfToken;
 
-  // Safe HTTP methods do not mutate state
   const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
   if (safeMethods.has(req.method)) {
     return next();
   }
 
-  // Endpoints that are explicitly excluded from standard HTML form CSRF
-  // 1. /auth/google (OAuth handshakes)
   const isExcluded = req.path.startsWith("/auth/google");
-
   if (isExcluded) {
     return next();
   }

@@ -1,12 +1,25 @@
 const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema({
-  name: String,
-  email: String,
-  password: String,
+  name: {
+    type: String,
+    trim: true,
+    maxlength: 120
+  },
+  email: {
+    type: String,
+    required: true,
+    trim: true,
+    lowercase: true
+  },
+  password: {
+    type: String,
+    select: false
+  },
 
   role: {
     type: String,
+    enum: ["student", "admin"],
     default: "student"
   },
 
@@ -21,7 +34,7 @@ const userSchema = new mongoose.Schema({
   },
   photo: {
     type: String,
-    default: null,
+    default: null
   },
   streak: {
     type: Number,
@@ -31,10 +44,8 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null
   }
-
 });
 
-userSchema.index({ email: 1 });
+userSchema.index({ email: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("User", userSchema);
-
