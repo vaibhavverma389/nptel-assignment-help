@@ -37,10 +37,6 @@ function logSecurityEvent(event, details = {}) {
     meta: details.meta || undefined
   };
 
-<<<<<<< HEAD
-=======
-  // Strip undefined fields for compact structured JSON logs
->>>>>>> ee4333c5ff73fdc2b0a82561bff98696ff7662ac
   for (const k of Object.keys(entry)) {
     if (entry[k] === undefined) delete entry[k];
   }
@@ -62,10 +58,6 @@ function requestMiddleware(req, res, next) {
   res.setHeader("X-Request-Id", req.requestId);
 
   res.on("finish", () => {
-<<<<<<< HEAD
-=======
-    // Automatically log admin endpoint access & 401/403 security denials
->>>>>>> ee4333c5ff73fdc2b0a82561bff98696ff7662ac
     const url = req.originalUrl || "";
     if (url.startsWith("/admin") || res.statusCode === 401 || res.statusCode === 403) {
       logSecurityEvent(

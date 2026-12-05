@@ -67,10 +67,6 @@ router.post("/register", authLimiter, async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(trimmedPassword, 12);
-<<<<<<< Updated upstream
-    // Role is explicitly hardcoded to 'student' to prevent privilege escalation / mass assignment
-=======
->>>>>>> Stashed changes
     const user = await User.create({
       name: trimmedName,
       email: normalizedEmail,
