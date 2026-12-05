@@ -22,7 +22,7 @@ const User = require("./models/User");
 
 /* ================= SECURITY VALIDATION ================= */
 const isProd = process.env.NODE_ENV === "production";
-let sessionSecret = process.env.SESSION_SECRET || "12345678901234567890123456789012";
+let sessionSecret = process.env.SESSION_SECRET || "58a5715d539925fd4b512abcf8c4cf915fe4d26e6bbba47e21323ebe64082042d6a49bb1f2adab90613fa1c3a8ad66bb8cc142092dc0505f03ee165cbe4e8c78";
 
 if (isProd) {
   if (!sessionSecret || sessionSecret.length < 32) {
