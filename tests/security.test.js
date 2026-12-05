@@ -280,7 +280,7 @@ async function runTests() {
       "content-type": "application/x-www-form-urlencoded"
     }, formBody);
     if (capturedRole === null) {
-      console.error("DEBUG register:", postRes.status, postRes.headers.location);
+      console.error("DEBUG register:", postRes.status, "cookie:", Boolean(cookie), "csrfLen:", csrfToken.length);
     }
 
     const newSetCookie = postRes.headers["set-cookie"];
