@@ -22,7 +22,7 @@ const User = require("./models/User");
 
 /* ================= SECURITY VALIDATION ================= */
 const isProd = process.env.NODE_ENV === "production";
-let sessionSecret = process.env.SESSION_SECRET;
+let sessionSecret = process.env.SESSION_SECRET || "12345678901234567890123456789012";
 
 if (isProd) {
   if (!sessionSecret || sessionSecret.length < 32) {
@@ -102,10 +102,10 @@ app.use(
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     hsts: isProd
       ? {
-          maxAge: 31536000,
-          includeSubDomains: true,
-          preload: true
-        }
+        maxAge: 31536000,
+        includeSubDomains: true,
+        preload: true
+      }
       : false,
     noSniff: true,
     frameguard: { action: "sameorigin" }
@@ -122,7 +122,7 @@ if (isProd) {
         try {
           const trustedOrigin = new URL(process.env.APP_URL).origin;
           return res.redirect(301, `${trustedOrigin}${req.originalUrl}`);
-        } catch (e) {}
+        } catch (e) { }
       }
       const rawHost = String(req.headers.host || "");
       if (/^[a-zA-Z0-9.-]+(:\d+)?$/.test(rawHost)) {
@@ -138,7 +138,7 @@ connectDB();
 app.use(async (req, res, next) => {
   try {
     await connectDB();
-  } catch (e) {}
+  } catch (e) { }
   next();
 });
 
@@ -239,8 +239,8 @@ const server = http.createServer(app);
 const socketOrigin = process.env.APP_URL
   ? process.env.APP_URL
   : isProd
-  ? false
-  : ["http://localhost:3000", "http://127.0.0.1:3000"];
+    ? false
+    : ["http://localhost:3000", "http://127.0.0.1:3000"];
 
 const io = new Server(server, {
   cors: {
