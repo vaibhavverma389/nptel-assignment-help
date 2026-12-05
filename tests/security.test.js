@@ -48,8 +48,14 @@ function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
     };
 
     app(req, res);
-    if (bodyStr) req.push(bodyStr);
-    req.push(null);
+    if (bodyStr !== null) {
+      setTimeout(() => {
+        req.push(bodyStr);
+        req.push(null);
+      }, 10);
+    } else {
+      req.push(null);
+    }
   });
 }
 
@@ -276,6 +282,9 @@ async function runTests() {
       cookie,
       "content-type": "application/x-www-form-urlencoded"
     }, formBody);
+    if (capturedRole === null) {
+      console.error("DEBUG register:", postRes.status, postRes.headers.location);
+    }
 
     const newSetCookie = postRes.headers["set-cookie"];
     const authedCookie = Array.isArray(newSetCookie)
@@ -383,7 +392,9 @@ async function runTests() {
       const anyHandlers = [];
       studentSocket.onAny = (fn) => anyHandlers.push(fn);
 
-      io.emit("connection", studentSocket);
+      const connHandler = nsp.listeners("connection")[0];
+      assert.ok(typeof connHandler === "function", "Socket.IO connection handler must be registered");
+      connHandler(studentSocket);
       assert.strictEqual(joinedRooms.includes("admins"), false, "Student socket must NOT join admins room");
       assert.strictEqual(anyHandlers.length > 0, true, "onAny guard must be attached");
       anyHandlers[0]("admin:promote");
