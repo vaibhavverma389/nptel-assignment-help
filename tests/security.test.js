@@ -19,14 +19,15 @@ const { getSafeReferrer, isSafeHttpsUrl, validateMagicBytes } = require("../util
 
 function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
   return new Promise((resolve) => {
-    const req = new http.IncomingMessage(new PassThrough());
+    const sock = new PassThrough();
+    const req = new http.IncomingMessage(sock);
     req.url = urlPath;
     req.originalUrl = urlPath;
     req.method = method;
     req.headers = {
       host: "studifyo.vercel.app",
       "user-agent": "SecurityTestSuite/1.0",
-      ...(bodyStr !== null ? { "content-length": Buffer.byteLength(bodyStr) } : {}),
+      ...(bodyStr !== null ? { "content-length": String(Buffer.byteLength(bodyStr)) } : {}),
       ...headers
     };
     req.connection = { remoteAddress: "127.0.0.1" };
@@ -47,15 +48,11 @@ function invokeApp(urlPath, method = "GET", headers = {}, bodyStr = null) {
       });
     };
 
-    app(req, res);
     if (bodyStr !== null) {
-      setTimeout(() => {
-        req.push(bodyStr);
-        req.push(null);
-      }, 10);
-    } else {
-      req.push(null);
+      req.push(bodyStr);
     }
+    req.push(null);
+    app(req, res);
   });
 }
 
@@ -379,6 +376,7 @@ async function runTests() {
 
       // 2. Student socket connects, does NOT join 'admins', and custom client events are rejected
       const studentSocket = new EventEmitter();
+      studentSocket.on("error", () => {});
       studentSocket.user = studentA;
       studentSocket.handshake = { address: "127.0.0.1" };
       const joinedRooms = [];
