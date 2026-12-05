@@ -29,7 +29,10 @@ if (isProd) {
     throw new Error("FATAL: SESSION_SECRET must be configured with at least 32 characters in production.");
   }
 } else if (!sessionSecret) {
+<<<<<<< Updated upstream
   // Never use a static hardcoded fallback secret; generate an ephemeral CSPRNG secret for local dev/test.
+=======
+>>>>>>> Stashed changes
   sessionSecret = crypto.randomBytes(32).toString("hex");
   console.warn("⚠️ WARNING: SESSION_SECRET is not configured in .env. Using ephemeral CSPRNG secret for development.");
 }
@@ -116,7 +119,10 @@ app.use(
 app.use(compression());
 app.set("trust proxy", 1);
 
+<<<<<<< Updated upstream
 // Production HTTPS Enforcement (safe against Host Header Injection)
+=======
+>>>>>>> Stashed changes
 if (isProd) {
   app.use((req, res, next) => {
     if (req.headers["x-forwarded-proto"] && req.headers["x-forwarded-proto"] !== "https") {
@@ -184,10 +190,14 @@ app.use(flash());
 app.use(passport.initialize());
 app.use(passport.session());
 
+<<<<<<< Updated upstream
 // Attach requestId and automated admin/denial audit logging
 app.use(securityLogger.requestMiddleware);
 
 // Anti-CSRF Token Middleware (Session-bound)
+=======
+app.use(securityLogger.requestMiddleware);
+>>>>>>> Stashed changes
 app.use(csrfMiddleware);
 
 app.use((req, res, next) => {
@@ -221,12 +231,10 @@ app.get("/login", (req, res) => {
   res.redirect("/auth/login");
 });
 
-// 404 Handler
 app.use((req, res) => {
   res.status(404).render("404");
 });
 
-// Global Centralized Error Handling Middleware
 app.use((err, req, res, next) => {
   console.error("Global Application Error:", err.stack || err.message || err);
   if (res.headersSent) {
@@ -255,6 +263,7 @@ const io = new Server(server, {
     methods: ["GET", "POST"],
     credentials: true
   },
+<<<<<<< Updated upstream
   maxHttpBufferSize: 1e4 // 10KB payload limit to mitigate memory DoS
 });
 
@@ -262,6 +271,13 @@ const io = new Server(server, {
 io.engine.use(sessionMiddleware);
 
 // Enforce authenticated Passport session on all Socket.IO connections
+=======
+  maxHttpBufferSize: 1e4
+});
+
+io.engine.use(sessionMiddleware);
+
+>>>>>>> Stashed changes
 io.use(async (socket, next) => {
   try {
     const sess = socket.request.session;
@@ -280,7 +296,10 @@ io.use(async (socket, next) => {
     if (mongoose.connection.readyState === 1) {
       user = await User.findById(userId).select("-password").lean();
     } else if (sess.passport?.userObj) {
+<<<<<<< Updated upstream
       // Test/offline fallback when passport session holds verified user object
+=======
+>>>>>>> Stashed changes
       user = sess.passport.userObj;
     }
 
@@ -307,14 +326,20 @@ let onlineUsers = 0;
 io.on("connection", (socket) => {
   onlineUsers++;
 
+<<<<<<< Updated upstream
   // Only verified administrators receive live user telemetry broadcasts
+=======
+>>>>>>> Stashed changes
   if (socket.user && socket.user.role === "admin") {
     socket.join("admins");
   }
 
   io.to("admins").emit("liveUsers", onlineUsers);
 
+<<<<<<< Updated upstream
   // Reject any client-emitted custom events (server-to-admin broadcast only)
+=======
+>>>>>>> Stashed changes
   socket.onAny((eventName) => {
     securityLogger.logSecurityEvent("SOCKET_UNAUTHORIZED_CLIENT_EVENT", {
       level: "warn",

@@ -67,7 +67,10 @@ router.post("/register", authLimiter, async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(trimmedPassword, 12);
+<<<<<<< Updated upstream
     // Role is explicitly hardcoded to 'student' to prevent privilege escalation / mass assignment
+=======
+>>>>>>> Stashed changes
     const user = await User.create({
       name: trimmedName,
       email: normalizedEmail,
@@ -75,7 +78,6 @@ router.post("/register", authLimiter, async (req, res) => {
       role: "student"
     });
 
-    // Session regeneration to prevent session fixation
     const csrfToken = req.session ? req.session.csrfToken : null;
     req.session.regenerate((regenErr) => {
       if (regenErr) {
@@ -149,7 +151,6 @@ router.post("/login", authLimiter, async (req, res) => {
       return res.redirect("/auth/login");
     }
 
-    // Security: Regenerate session ID on login to eliminate Session Fixation vulnerabilities
     const csrfToken = req.session ? req.session.csrfToken : null;
     req.session.regenerate((regenErr) => {
       if (regenErr) {
@@ -256,7 +257,6 @@ router.get(
   }
 );
 
-// ================= EXPLORE AS GUEST =================
 router.get("/guest", (req, res) => {
   if (req.session) {
     req.session.isGuest = true;
